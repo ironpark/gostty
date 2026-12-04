@@ -2578,13 +2578,13 @@ func (t *Terminal) Resize(cols uint16, rows uint16) error {
 // A terminal a stream feeds should be resized through `Stream.resizeCells`
 // instead: this one never reaches the stream, so a program that asked for
 // in-band size reports (mode 2048) is not told and a render hold does not end.
-func (t *Terminal) ResizeCells(width uint16, height uint16, cellWidth uint32, cellHeight uint32) error {
+func (t *Terminal) ResizeCells(cols uint16, rows uint16, cellWidth uint32, cellHeight uint32) error {
 	ptr, err := zigoCheckedPointer("Terminal.ResizeCells receiver", t)
 	if err != nil {
 		return err
 	}
 	defer t.zigoRelease()
-	code := raw.TerminalResizeCells(ptr, width, height, cellWidth, cellHeight)
+	code := raw.TerminalResizeCells(ptr, cols, rows, cellWidth, cellHeight)
 	if code != 0 {
 		return zigoPoisonAfterPanic(zigoErrorForCode("Terminal.ResizeCells", code), t)
 	}
@@ -4992,13 +4992,13 @@ func (s *Stream) EventValues() iter.Seq2[Event, error] {
 // a frame drawn for the old size is not worth waiting for. Resize
 // through the terminal and a program relying on mode 2048 never learns
 // the new size.
-func (s *Stream) ResizeCells(width uint16, height uint16, cellWidth uint32, cellHeight uint32) error {
+func (s *Stream) ResizeCells(cols uint16, rows uint16, cellWidth uint32, cellHeight uint32) error {
 	ptr, err := zigoCheckedPointer("Stream.ResizeCells receiver", s)
 	if err != nil {
 		return err
 	}
 	defer s.zigoRelease()
-	code := raw.StreamResizeCells(ptr, width, height, cellWidth, cellHeight)
+	code := raw.StreamResizeCells(ptr, cols, rows, cellWidth, cellHeight)
 	if zigoCallbackPanicPending() {
 		for slot := range 3 {
 			zigoRethrowCallbackPanic("Stream.ResizeCells", s.zigoCallbackHandle(slot))
@@ -5217,6 +5217,34 @@ func (s *Stream) OnDrag(callback DragHandler) {
 	}
 }
 
+// zigoCheckedClearDrag is the checked form of ClearDrag, which a plugin replaced.
+func (s *Stream) zigoCheckedClearDrag() error {
+	ptr, err := zigoCheckedPointer("Stream.ClearDrag receiver", s)
+	if err != nil {
+		return err
+	}
+	defer s.zigoRelease()
+	code := raw.StreamClearDrag(ptr)
+	if zigoCallbackPanicPending() {
+		for slot := range 3 {
+			zigoRethrowCallbackPanic("Stream.ClearDrag", s.zigoCallbackHandle(slot))
+		}
+	}
+	if code != 0 {
+		return zigoPoisonAfterPanic(zigoErrorForCode("Stream.ClearDrag", code), s)
+	}
+	return nil
+}
+
+// ClearDrag: Remove any registered drag and drop handler. The Go callback handle slot is
+// released on the next registration or when the stream closes.
+// It panics with the typed error it would otherwise return.
+func (s *Stream) ClearDrag() {
+	if err := s.zigoCheckedClearDrag(); err != nil {
+		panic(err)
+	}
+}
+
 // zigoCheckedDragActive is the checked form of DragActive, which a plugin replaced.
 func (s *Stream) zigoCheckedDragActive() (bool, error) {
 	ptr, err := zigoCheckedPointer("Stream.DragActive receiver", s)
@@ -5351,7 +5379,8 @@ func (s *Stream) DragLeave() error {
 // Staged rather than passed to `dragDrop` because a drop is a list of
 // (type, bytes) pairs and a slice of slices has no C representation. Call it
 // once per representation, in the order `dragMove` offered them, then
-// `dragDrop`. The bytes are copied.
+// `dragDrop` on the stream that is fed the program's output. The bytes are
+// copied.
 func (s *Stream) DragAddItem(mime string, data []byte) error {
 	ptr, err := zigoCheckedPointer("Stream.DragAddItem receiver", s)
 	if err != nil {
@@ -5372,9 +5401,10 @@ func (s *Stream) DragAddItem(mime string, data []byte) error {
 
 // DragDrop: Drop the staged representations onto the program.
 //
-// The terminal copies and holds them until the program has read what it
-// wants and concluded, which arrives as a `concluded_*` event. The staging
-// list is emptied either way, so a failed drop does not leak into the next.
+// Call this on the stream that is fed the program's output: that stream holds
+// the staged bytes until the program reads them and concludes, or until a new
+// drag replaces the drop. The staging list is emptied either way, so a failed
+// drop does not leak into the next.
 func (s *Stream) DragDrop(ev DragMove) error {
 	ptr, err := zigoCheckedPointer("Stream.DragDrop receiver", s)
 	if err != nil {
@@ -5454,10 +5484,39 @@ func (s *Stream) zigoCheckedOnClipboardWriteRequest(callback ClipboardHandler) e
 	return nil
 }
 
-// OnClipboardWriteRequest: Registers a synchronous clipboard-write handler. A nil callback returns ErrNilCallback without replacing the existing handler.
+// OnClipboardWriteRequest: Registers a synchronous clipboard-write handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardWriteRequest to remove it.
 // It panics with the typed error it would otherwise return.
 func (s *Stream) OnClipboardWriteRequest(callback ClipboardHandler) {
 	if err := s.zigoCheckedOnClipboardWriteRequest(callback); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedClearClipboardWriteRequest is the checked form of ClearClipboardWriteRequest, which a plugin replaced.
+func (s *Stream) zigoCheckedClearClipboardWriteRequest() error {
+	ptr, err := zigoCheckedPointer("Stream.ClearClipboardWriteRequest receiver", s)
+	if err != nil {
+		return err
+	}
+	defer s.zigoRelease()
+	code := raw.StreamClearClipboardWriteRequest(ptr)
+	if zigoCallbackPanicPending() {
+		for slot := range 3 {
+			zigoRethrowCallbackPanic("Stream.ClearClipboardWriteRequest", s.zigoCallbackHandle(slot))
+		}
+	}
+	if code != 0 {
+		return zigoPoisonAfterPanic(zigoErrorForCode("Stream.ClearClipboardWriteRequest", code), s)
+	}
+	return nil
+}
+
+// ClearClipboardWriteRequest: Remove any registered clipboard-write handler; subsequent writes are
+// denied. The Go callback handle slot is released on the next registration
+// or when the stream closes.
+// It panics with the typed error it would otherwise return.
+func (s *Stream) ClearClipboardWriteRequest() {
+	if err := s.zigoCheckedClearClipboardWriteRequest(); err != nil {
 		panic(err)
 	}
 }
@@ -5495,10 +5554,39 @@ func (s *Stream) zigoCheckedOnClipboardReadRequest(callback ClipboardHandler) er
 	return nil
 }
 
-// OnClipboardReadRequest: Registers a synchronous clipboard-read handler. A nil callback returns ErrNilCallback without replacing the existing handler.
+// OnClipboardReadRequest: Registers a synchronous clipboard-read handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardReadRequest to remove it.
 // It panics with the typed error it would otherwise return.
 func (s *Stream) OnClipboardReadRequest(callback ClipboardHandler) {
 	if err := s.zigoCheckedOnClipboardReadRequest(callback); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedClearClipboardReadRequest is the checked form of ClearClipboardReadRequest, which a plugin replaced.
+func (s *Stream) zigoCheckedClearClipboardReadRequest() error {
+	ptr, err := zigoCheckedPointer("Stream.ClearClipboardReadRequest receiver", s)
+	if err != nil {
+		return err
+	}
+	defer s.zigoRelease()
+	code := raw.StreamClearClipboardReadRequest(ptr)
+	if zigoCallbackPanicPending() {
+		for slot := range 3 {
+			zigoRethrowCallbackPanic("Stream.ClearClipboardReadRequest", s.zigoCallbackHandle(slot))
+		}
+	}
+	if code != 0 {
+		return zigoPoisonAfterPanic(zigoErrorForCode("Stream.ClearClipboardReadRequest", code), s)
+	}
+	return nil
+}
+
+// ClearClipboardReadRequest: Remove any registered clipboard-read handler; subsequent reads are
+// denied. The Go callback handle slot is released on the next registration
+// or when the stream closes.
+// It panics with the typed error it would otherwise return.
+func (s *Stream) ClearClipboardReadRequest() {
+	if err := s.zigoCheckedClearClipboardReadRequest(); err != nil {
 		panic(err)
 	}
 }
@@ -5529,6 +5617,31 @@ func (s *Stream) WriteContinuation(writer io.Writer) error {
 		return zigoPoisonAfterPanic(zigoErrorForCode("Stream.WriteContinuation", code), s)
 	}
 	return nil
+}
+
+// zigoCheckedHasEvents is the checked form of HasEvents, which a plugin replaced.
+func (s *Stream) zigoCheckedHasEvents() (bool, error) {
+	ptr, err := zigoCheckedPointer("Stream.HasEvents receiver", s)
+	if err != nil {
+		return false, err
+	}
+	defer s.zigoRelease()
+	result, code := raw.StreamHasEvents(ptr)
+	if zigoCallbackPanicPending() {
+		for slot := range 3 {
+			zigoRethrowCallbackPanic("Stream.HasEvents", s.zigoCallbackHandle(slot))
+		}
+	}
+	if code != 0 {
+		return false, zigoPoisonAfterPanic(zigoErrorForCode("Stream.HasEvents", code), s)
+	}
+	return result != 0, nil
+}
+
+// HasEvents: Whether any queued stream events are waiting to be drained.
+// It panics with the typed error it would otherwise return.
+func (s *Stream) HasEvents() bool {
+	return zigoMust(s.zigoCheckedHasEvents())
 }
 
 // zigoCheckedHasReplies is the checked form of HasReplies, which a plugin replaced.
@@ -5622,9 +5735,8 @@ func (s *Stream) WriteReplies(writer io.Writer) error {
 	return nil
 }
 
-// Location: Which clipboard the request names.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Location() (ClipboardLocation, error) {
+// zigoCheckedLocation is the checked form of Location, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedLocation() (ClipboardLocation, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Location receiver", c)
 	if err != nil {
 		return 0, err
@@ -5637,9 +5749,14 @@ func (c *ClipboardRequest) Location() (ClipboardLocation, error) {
 	return ClipboardLocation(result), nil
 }
 
-// Name: The requesting program's name, empty when the protocol carries none.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Name() (string, error) {
+// Location: Which clipboard the request names.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Location() ClipboardLocation {
+	return zigoMust(c.zigoCheckedLocation())
+}
+
+// zigoCheckedName is the checked form of Name, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedName() (string, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Name receiver", c)
 	if err != nil {
 		return "", err
@@ -5652,10 +5769,14 @@ func (c *ClipboardRequest) Name() (string, error) {
 	return result, nil
 }
 
-// Granted: True when the terminal already holds a session grant, so the embedder
-// should skip its permission prompt.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Granted() (bool, error) {
+// Name: The requesting program's name, empty when the protocol carries none.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Name() string {
+	return zigoMust(c.zigoCheckedName())
+}
+
+// zigoCheckedGranted is the checked form of Granted, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedGranted() (bool, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Granted receiver", c)
 	if err != nil {
 		return false, err
@@ -5668,10 +5789,15 @@ func (c *ClipboardRequest) Granted() (bool, error) {
 	return result != 0, nil
 }
 
-// CanRemember: True when the program supplied a session password, so a decision can be
-// remembered via the `remember` argument when answering.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) CanRemember() (bool, error) {
+// Granted: True when the terminal already holds a session grant, so the embedder
+// should skip its permission prompt.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Granted() bool {
+	return zigoMust(c.zigoCheckedGranted())
+}
+
+// zigoCheckedCanRemember is the checked form of CanRemember, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedCanRemember() (bool, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.CanRemember receiver", c)
 	if err != nil {
 		return false, err
@@ -5684,9 +5810,15 @@ func (c *ClipboardRequest) CanRemember() (bool, error) {
 	return result != 0, nil
 }
 
-// ContentCount: How many representations a write carries. Zero clears the destination.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ContentCount() (uint, error) {
+// CanRemember: True when the program supplied a session password, so a decision can be
+// remembered via the `remember` argument when answering.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) CanRemember() bool {
+	return zigoMust(c.zigoCheckedCanRemember())
+}
+
+// zigoCheckedContentCount is the checked form of ContentCount, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedContentCount() (uint, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ContentCount receiver", c)
 	if err != nil {
 		return 0, err
@@ -5699,9 +5831,14 @@ func (c *ClipboardRequest) ContentCount() (uint, error) {
 	return result, nil
 }
 
-// ContentMime: The MIME type of one representation of a write.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ContentMime(index uint) (string, error) {
+// ContentCount: How many representations a write carries. Zero clears the destination.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ContentCount() uint {
+	return zigoMust(c.zigoCheckedContentCount())
+}
+
+// zigoCheckedContentMime is the checked form of ContentMime, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedContentMime(index uint) (string, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ContentMime receiver", c)
 	if err != nil {
 		return "", err
@@ -5714,9 +5851,14 @@ func (c *ClipboardRequest) ContentMime(index uint) (string, error) {
 	return result, nil
 }
 
-// MimeCount: How many MIME types a read asks for, in order of preference.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) MimeCount() (uint, error) {
+// ContentMime: The MIME type of one representation of a write.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ContentMime(index uint) string {
+	return zigoMust(c.zigoCheckedContentMime(index))
+}
+
+// zigoCheckedMimeCount is the checked form of MimeCount, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedMimeCount() (uint, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.MimeCount receiver", c)
 	if err != nil {
 		return 0, err
@@ -5729,9 +5871,14 @@ func (c *ClipboardRequest) MimeCount() (uint, error) {
 	return result, nil
 }
 
-// Mime: One of the MIME types a read asks for.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Mime(index uint) (string, error) {
+// MimeCount: How many MIME types a read asks for, in order of preference.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) MimeCount() uint {
+	return zigoMust(c.zigoCheckedMimeCount())
+}
+
+// zigoCheckedMime is the checked form of Mime, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedMime(index uint) (string, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Mime receiver", c)
 	if err != nil {
 		return "", err
@@ -5744,9 +5891,14 @@ func (c *ClipboardRequest) Mime(index uint) (string, error) {
 	return result, nil
 }
 
-// Allow: Accept a write. Answering a read this way serves empty text.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Allow(remember bool) error {
+// Mime: One of the MIME types a read asks for.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Mime(index uint) string {
+	return zigoMust(c.zigoCheckedMime(index))
+}
+
+// zigoCheckedAllow is the checked form of Allow, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedAllow(remember bool) error {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Allow receiver", c)
 	if err != nil {
 		return err
@@ -5759,12 +5911,16 @@ func (c *ClipboardRequest) Allow(remember bool) error {
 	return nil
 }
 
-// ReplyText: Serve a read with plain text.
-//
-// `text` is borrowed for this call only; the terminal copies what it
-// needs before returning.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ReplyText(text string, remember bool) error {
+// Allow: Accept a write. Answering a read this way serves empty text.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Allow(remember bool) {
+	if err := c.zigoCheckedAllow(remember); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedReplyText is the checked form of ReplyText, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedReplyText(text string, remember bool) error {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ReplyText receiver", c)
 	if err != nil {
 		return err
@@ -5777,9 +5933,19 @@ func (c *ClipboardRequest) ReplyText(text string, remember bool) error {
 	return nil
 }
 
-// ClearReplyContents: Discard staged read representations without answering the request.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ClearReplyContents() error {
+// ReplyText: Serve a read with plain text.
+//
+// `text` is borrowed for this call only; the terminal copies what it
+// needs before returning.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ReplyText(text string, remember bool) {
+	if err := c.zigoCheckedReplyText(text, remember); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedClearReplyContents is the checked form of ClearReplyContents, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedClearReplyContents() error {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ClearReplyContents receiver", c)
 	if err != nil {
 		return err
@@ -5792,11 +5958,16 @@ func (c *ClipboardRequest) ClearReplyContents() error {
 	return nil
 }
 
-// ReplyContents: Answer a read atomically with all staged representations. An empty
-// list is an explicit empty successful response. The callback must call
-// this before returning; staged contents alone do not approve a read.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ReplyContents(remember bool) error {
+// ClearReplyContents: Discard staged read representations without answering the request.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ClearReplyContents() {
+	if err := c.zigoCheckedClearReplyContents(); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedReplyContents is the checked form of ReplyContents, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedReplyContents(remember bool) error {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ReplyContents receiver", c)
 	if err != nil {
 		return err
@@ -5809,9 +5980,18 @@ func (c *ClipboardRequest) ReplyContents(remember bool) error {
 	return nil
 }
 
-// Deny: Refuse the request.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) Deny(reason ClipboardDenial) error {
+// ReplyContents: Answer a read atomically with all staged representations. An empty
+// list is an explicit empty successful response. The callback must call
+// this before returning; staged contents alone do not approve a read.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ReplyContents(remember bool) {
+	if err := c.zigoCheckedReplyContents(remember); err != nil {
+		panic(err)
+	}
+}
+
+// zigoCheckedDeny is the checked form of Deny, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedDeny(reason ClipboardDenial) error {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.Deny receiver", c)
 	if err != nil {
 		return err
@@ -5822,6 +6002,14 @@ func (c *ClipboardRequest) Deny(reason ClipboardDenial) error {
 		return zigoPoisonAfterPanic(zigoErrorForCode("ClipboardRequest.Deny", code), c)
 	}
 	return nil
+}
+
+// Deny: Refuse the request.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) Deny(reason ClipboardDenial) {
+	if err := c.zigoCheckedDeny(reason); err != nil {
+		panic(err)
+	}
 }
 
 // AddContent: Stage a MIME representation for a read. Both arguments are copied.
@@ -5840,9 +6028,8 @@ func (c *ClipboardRequest) AddContent(mimeType string, data []byte) error {
 	return nil
 }
 
-// ContentData: The bytes of one representation of a write. Binary safe.
-// A native panic is returned as *NativePanicError.
-func (c *ClipboardRequest) ContentData(index uint) ([]byte, error) {
+// zigoCheckedContentData is the checked form of ContentData, which a plugin replaced.
+func (c *ClipboardRequest) zigoCheckedContentData(index uint) ([]byte, error) {
 	ptr, err := zigoCheckedPointer("ClipboardRequest.ContentData receiver", c)
 	if err != nil {
 		return nil, err
@@ -5853,6 +6040,12 @@ func (c *ClipboardRequest) ContentData(index uint) ([]byte, error) {
 		return nil, zigoPoisonAfterPanic(zigoErrorForCode("ClipboardRequest.ContentData", code), c)
 	}
 	return result, nil
+}
+
+// ContentData: The bytes of one representation of a write. Binary safe.
+// It panics with the typed error it would otherwise return.
+func (c *ClipboardRequest) ContentData(index uint) []byte {
+	return zigoMust(c.zigoCheckedContentData(index))
 }
 
 // NewOSCParser: Create a standalone OSC parser.
@@ -6166,16 +6359,12 @@ func NewRenderState() (*RenderState, error) {
 	return zigoNewRenderState(result), nil
 }
 
-// Update the render state to the latest terminal state.
+// Update: Snapshot `t`'s viewport into `self`.
 //
-// This is a convenience function that performs a full update in
-// one call, equivalent to `beginUpdate` immediately followed by
-// `endUpdate`. Callers that hold a lock over the terminal state
-// should prefer calling the two phases directly so that the lock
-// is only held for `beginUpdate`.
-//
-// This will reset the terminal dirty state since it is consumed
-// by this render state update.
+// Wraps ghostty's `RenderState.update` so dynamic default foreground or
+// background changes (OSC 10/11/110/111) also raise `dirty` to `.full`:
+// `RenderCell` bakes the resolved defaults into every cell, and ghostty
+// updates `colors` without marking rows dirty when only those defaults move.
 func (r *RenderState) Update(t *Terminal) error {
 	ptr, err := zigoCheckedPointer("RenderState.Update receiver", r)
 	if err != nil {
@@ -6319,6 +6508,30 @@ func (r *RenderState) zigoCheckedDirty() (RenderDirty, error) {
 // It panics with the typed error it would otherwise return.
 func (r *RenderState) Dirty() RenderDirty {
 	return zigoMust(r.zigoCheckedDirty())
+}
+
+// zigoCheckedInvalidate is the checked form of Invalidate, which a plugin replaced.
+func (r *RenderState) zigoCheckedInvalidate() error {
+	ptr, err := zigoCheckedPointer("RenderState.Invalidate receiver", r)
+	if err != nil {
+		return err
+	}
+	defer r.zigoRelease()
+	code := raw.RenderStateInvalidate(ptr)
+	if code != 0 {
+		return zigoPoisonAfterPanic(zigoErrorForCode("RenderState.Invalidate", code), r)
+	}
+	return nil
+}
+
+// Invalidate: Discard the cached frame so the next `update` rebuilds every row and
+// re-snapshots the palette and colors, without freeing internal buffers.
+// Until the next `update`, `dirty` is `full` and `rows`/`cols` are zero.
+// It panics with the typed error it would otherwise return.
+func (r *RenderState) Invalidate() {
+	if err := r.zigoCheckedInvalidate(); err != nil {
+		panic(err)
+	}
 }
 
 // DirtyRows: Write the indexes of the dirty viewport rows into `dst`, top to bottom,
@@ -6640,5 +6853,5 @@ type BuildInfo struct {
 
 // GetBuildInfo identifies the bundled native build. Values are fixed at generation time.
 func GetBuildInfo() BuildInfo {
-	return BuildInfo{GhosttyRevision: "0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec", ZigoVersion: "0.32.2", Optimize: "ReleaseSafe", SIMD: true, KittyGraphics: true, TmuxControlMode: false}
+	return BuildInfo{GhosttyRevision: "573c4a21e02311ae87844af26b6a7a179f82858e", ZigoVersion: "0.32.2", Optimize: "ReleaseSafe", SIMD: true, KittyGraphics: true, TmuxControlMode: false}
 }

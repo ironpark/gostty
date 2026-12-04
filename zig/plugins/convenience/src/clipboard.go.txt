@@ -8,17 +8,18 @@ type ClipboardContent struct {
 // Reply answers a pending read atomically with the supplied representations.
 // It replaces any staged contents. Inputs are copied before the native reply;
 // they may be reused after this call. Call only inside the clipboard callback.
-// On staging failure nothing is sent, and staged data is discarded. Returning
+// The returned error reports staging allocation failures from AddContent; a nil
+// or closed request handle panics like the other ClipboardRequest methods. On
+// staging failure nothing is sent, and staged data is discarded. Returning
 // from the callback without a successful reply or explicit denial denies it.
 func (r *ClipboardRequest) Reply(contents []ClipboardContent, remember bool) error {
-	if err := r.ClearReplyContents(); err != nil {
-		return err
-	}
+	r.ClearReplyContents()
 	for _, content := range contents {
 		if err := r.AddContent(content.MIME, content.Data); err != nil {
-			_ = r.ClearReplyContents()
+			r.ClearReplyContents()
 			return err
 		}
 	}
-	return r.ReplyContents(remember)
+	r.ReplyContents(remember)
+	return nil
 }

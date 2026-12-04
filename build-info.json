@@ -1,5 +1,5 @@
 {
-  "ghostty_revision": "0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec",
+  "ghostty_revision": "573c4a21e02311ae87844af26b6a7a179f82858e",
   "zigo_version": "0.32.2",
   "optimize": "ReleaseSafe",
   "simd": true,

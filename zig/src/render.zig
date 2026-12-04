@@ -10,6 +10,7 @@ const common = @import("common.zig");
 const kitty = @import("kitty.zig");
 
 const Allocator = std.mem.Allocator;
+const Terminal = common.Terminal;
 const RGB = common.RGB;
 const packColor = common.packColor;
 const Underline = common.Underline;
@@ -67,8 +68,6 @@ pub const RenderCell = extern struct {
     /// Background, resolved the same way as `fg`.
     bg: RGB,
     /// Style bits for this cell -- bold, underline, selection and the rest.
-    /// Carried as the backing integer in array positions; read a named field
-    /// off it with `CellFlagsFromBacking`.
     flags: CellFlags,
 };
 
@@ -77,6 +76,23 @@ pub const RenderCell = extern struct {
 /// the empty state as a constant, which has no function to bind.
 pub fn newRenderState() RenderState {
     return .empty;
+}
+
+/// Snapshot `t`'s viewport into `self`.
+///
+/// Wraps ghostty's `RenderState.update` so dynamic default foreground or
+/// background changes (OSC 10/11/110/111) also raise `dirty` to `.full`:
+/// `RenderCell` bakes the resolved defaults into every cell, and ghostty
+/// updates `colors` without marking rows dirty when only those defaults move.
+pub fn renderUpdate(self: *RenderState, gpa: Allocator, t: *Terminal) !void {
+    const prev_fg = self.colors.foreground;
+    const prev_bg = self.colors.background;
+    try self.update(gpa, t);
+    if (!std.meta.eql(prev_fg, self.colors.foreground) or
+        !std.meta.eql(prev_bg, self.colors.background))
+    {
+        self.dirty = .full;
+    }
 }
 
 /// How many `RenderCell`s `renderCells` needs: `rows * cols`.
@@ -187,6 +203,15 @@ pub fn renderDirty(self: *RenderState) RenderDirty {
         .partial => .partial,
         .full => .full,
     };
+}
+
+/// Discard the cached frame so the next `update` rebuilds every row and
+/// re-snapshots the palette and colors, without freeing internal buffers.
+/// Until the next `update`, `dirty` is `full` and `rows`/`cols` are zero.
+pub fn renderInvalidate(self: *RenderState) void {
+    self.rows = 0;
+    self.cols = 0;
+    self.dirty = .full;
 }
 
 /// Write the indexes of the dirty viewport rows into `dst`, top to bottom,
@@ -405,6 +430,7 @@ pub const RenderImagePlacement = extern struct {
 
 /// How many placements `renderImagePlacements` will write.
 pub fn renderImagePlacementCount(self: *RenderState) usize {
+    if (self.rows == 0 or self.cols == 0) return 0;
     var it = self.imagePlacementIterator();
     var count: usize = 0;
     while (it.next()) |_| count += 1;
@@ -419,6 +445,7 @@ pub fn renderImagePlacementCount(self: *RenderState) usize {
 /// also draw the placements of a `KittyImages` snapshot, or images are drawn
 /// twice.
 pub fn renderImagePlacements(self: *RenderState, dst: []RenderImagePlacement) !usize {
+    if (self.rows == 0 or self.cols == 0) return 0;
     var it = self.imagePlacementIterator();
     var n: usize = 0;
     while (it.next()) |placement| : (n += 1) {

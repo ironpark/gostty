@@ -2,6 +2,7 @@ package input_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
@@ -254,6 +255,131 @@ func TestEncodeMouseMotionWithoutButton(t *testing.T) {
 	if got, want := encodeMouse(t, term, ev, false), "\x1b[<35;3;3M"; got != want {
 		t.Errorf("encoded %q, want %q", got, want)
 	}
+}
+
+func TestEncodeIntoZeroCallback(t *testing.T) {
+	term, stream := newStreamPair(t, 80, 24)
+	feed(t, stream, "\x1b[?1000h\x1b[?1006h")
+
+	var dst [64]byte
+
+	n, err := input.EncodeKeyInto(dst[:], term, input.KeyEvent{Key: input.KeyKeyA, Mods: input.KeyMods{Ctrl: true}}, "")
+	if err != nil || string(dst[:n]) != "\x01" {
+		t.Fatalf("EncodeKeyInto(Ctrl+A) = %q, %v; want %q", dst[:n], err, "\x01")
+	}
+	if _, err := input.EncodeKeyInto(dst[:0], term, input.KeyEvent{Key: input.KeyKeyA}, "a"); !errors.Is(err, input.ErrNoSpaceLeft) {
+		t.Errorf("EncodeKeyInto short buf err = %v, want ErrNoSpaceLeft", err)
+	}
+
+	ev := input.MouseEvent{Action: input.MouseActionPress, Button: input.MouseButtonLeft, HasButton: true, X: 25, Y: 45}
+	n, err = input.EncodeMouseInto(dst[:], term, ev, testSize, true)
+	if err != nil || string(dst[:n]) != "\x1b[<0;3;3M" {
+		t.Fatalf("EncodeMouseInto = %q, %v; want %q", dst[:n], err, "\x1b[<0;3;3M")
+	}
+	if _, err := input.EncodeMouseInto(dst[:2], term, ev, testSize, true); !errors.Is(err, input.ErrNoSpaceLeft) {
+		t.Errorf("EncodeMouseInto short buf err = %v, want ErrNoSpaceLeft", err)
+	}
+
+	n, err = input.EncodeFocusInto(dst[:], input.FocusEventGained)
+	if err != nil || string(dst[:n]) != "\x1b[I" {
+		t.Fatalf("EncodeFocusInto(Gained) = %q, %v; want %q", dst[:n], err, "\x1b[I")
+	}
+	if _, err := input.EncodeFocusInto(dst[:2], input.FocusEventLost); !errors.Is(err, input.ErrNoSpaceLeft) {
+		t.Errorf("EncodeFocusInto short buf err = %v, want ErrNoSpaceLeft", err)
+	}
+}
+
+func TestEncodeIntoZeroAllocs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("allocation counts are measured in the full run")
+	}
+	term, stream := newStreamPair(t, 80, 24)
+	feed(t, stream, "\x1b[?1003h\x1b[?1006h")
+
+	var dst [64]byte
+	keyEv := input.KeyEvent{Key: input.KeyKeyA, Mods: input.KeyMods{Ctrl: true}}
+	mouseEv := input.MouseEvent{Action: input.MouseActionMotion, X: 25, Y: 45}
+
+	for _, tc := range []struct {
+		name string
+		call func()
+	}{
+		{"EncodeKeyInto", func() { _, _ = input.EncodeKeyInto(dst[:], term, keyEv, "") }},
+		{"EncodeMouseInto", func() { _, _ = input.EncodeMouseInto(dst[:], term, mouseEv, testSize, false) }},
+		{"EncodeFocusInto", func() { _, _ = input.EncodeFocusInto(dst[:], input.FocusEventGained) }},
+	} {
+		if got := testing.AllocsPerRun(100, tc.call); got != 0 {
+			t.Errorf("%s: %v allocations per call, want 0", tc.name, got)
+		}
+	}
+}
+
+func BenchmarkEncodeKey(b *testing.B) {
+	term, err := gostty.NewTerminal(80, 24)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer term.Close()
+	ev := input.KeyEvent{Key: input.KeyKeyA, Mods: input.KeyMods{Ctrl: true}}
+
+	var verify [64]byte
+	if n, err := input.EncodeKeyInto(verify[:], term, ev, ""); err != nil || string(verify[:n]) != "\x01" {
+		b.Fatalf("EncodeKeyInto verify = %q, %v", verify[:n], err)
+	}
+
+	b.Run("Writer", func(b *testing.B) {
+		var buf bytes.Buffer
+		b.ReportAllocs()
+		for b.Loop() {
+			buf.Reset()
+			_ = input.EncodeKey(&buf, term, ev, "")
+		}
+	})
+	b.Run("Into", func(b *testing.B) {
+		var dst [64]byte
+		b.ReportAllocs()
+		for b.Loop() {
+			_, _ = input.EncodeKeyInto(dst[:], term, ev, "")
+		}
+	})
+}
+
+func BenchmarkEncodeMouse(b *testing.B) {
+	term, err := gostty.NewTerminal(80, 24)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer term.Close()
+	stream, err := term.NewStream(0)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer stream.Close()
+	if _, err := stream.WriteString("\x1b[?1003h\x1b[?1006h"); err != nil {
+		b.Fatal(err)
+	}
+	ev := input.MouseEvent{Action: input.MouseActionMotion, X: 25, Y: 45}
+
+	var verify [64]byte
+	if n, err := input.EncodeMouseInto(verify[:], term, ev, testSize, false); err != nil || string(verify[:n]) != "\x1b[<35;3;3M" {
+		b.Fatalf("EncodeMouseInto verify = %q, %v; want %q", verify[:n], err, "\x1b[<35;3;3M")
+	}
+
+	b.Run("Writer", func(b *testing.B) {
+		var buf bytes.Buffer
+		b.ReportAllocs()
+		for b.Loop() {
+			buf.Reset()
+			_ = input.EncodeMouse(&buf, term, ev, testSize, false)
+		}
+	})
+	b.Run("Into", func(b *testing.B) {
+		var dst [64]byte
+		b.ReportAllocs()
+		for b.Loop() {
+			_, _ = input.EncodeMouseInto(dst[:], term, ev, testSize, false)
+		}
+	})
 }
 
 // Text that no physical key describes -- anything from an IME, and most

@@ -1447,6 +1447,104 @@
       "symbol": "zg_encode_key"
     },
     {
+      "doc": "Encode a key event directly into `dst` and return how many bytes were\nwritten, avoiding an `io.Writer` callback round-trip on hot input paths.\nA 64-byte buffer plus `len(utf8)` covers Kitty keyboard sequences.\nReturns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially\nwritten).",
+      "name": "encodeKeyInto",
+      "package": "input",
+      "ownership": "borrowed",
+      "params": [
+        {
+          "direction": "out",
+          "name": "dst",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 172,
+            "column": 5
+          },
+          "type": {
+            "const": false,
+            "element": {
+              "bits": 8,
+              "is_usize": false,
+              "kind": "int",
+              "signed": false
+            },
+            "kind": "slice"
+          },
+          "written": "return"
+        },
+        {
+          "direction": "in",
+          "name": "terminal",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 173,
+            "column": 5
+          },
+          "type": {
+            "const": true,
+            "kind": "opaque_ptr",
+            "nullable": false,
+            "ref": "Terminal"
+          }
+        },
+        {
+          "direction": "in",
+          "name": "event",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 174,
+            "column": 5
+          },
+          "type": {
+            "kind": "value_struct",
+            "ref": "KeyEvent"
+          }
+        },
+        {
+          "direction": "in",
+          "name": "utf8",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "semantic": "utf8_string",
+          "source": {
+            "line": 175,
+            "column": 5
+          },
+          "type": {
+            "const": true,
+            "element": {
+              "bits": 8,
+              "is_usize": false,
+              "kind": "int",
+              "signed": false
+            },
+            "kind": "slice"
+          }
+        }
+      ],
+      "return": {
+        "error_set": [
+          "NoSpaceLeft"
+        ],
+        "kind": "error_union",
+        "payload": {
+          "bits": 64,
+          "is_usize": true,
+          "kind": "int",
+          "signed": false
+        }
+      },
+      "source": {
+        "path": "encode.zig",
+        "line": 171,
+        "column": 8
+      },
+      "symbol": "zg_encode_key_into"
+    },
+    {
       "doc": "Encode a mouse event for `terminal`, whose reporting mode and format decide\nwhether anything is written at all.\n\n`any_button_pressed` should include this event, so a press reports true.",
       "name": "encodeMouse",
       "package": "input",
@@ -1538,6 +1636,171 @@
         "column": 8
       },
       "symbol": "zg_encode_mouse"
+    },
+    {
+      "doc": "Encode a mouse event directly into `dst` and return how many bytes were\nwritten, avoiding an `io.Writer` callback round-trip during high-rate mouse\ntracking. A 32-byte buffer covers every mouse encoding format.\nReturns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially\nwritten).",
+      "name": "encodeMouseInto",
+      "package": "input",
+      "ownership": "borrowed",
+      "params": [
+        {
+          "direction": "out",
+          "name": "dst",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 190,
+            "column": 5
+          },
+          "type": {
+            "const": false,
+            "element": {
+              "bits": 8,
+              "is_usize": false,
+              "kind": "int",
+              "signed": false
+            },
+            "kind": "slice"
+          },
+          "written": "return"
+        },
+        {
+          "direction": "in",
+          "name": "terminal",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 191,
+            "column": 5
+          },
+          "type": {
+            "const": true,
+            "kind": "opaque_ptr",
+            "nullable": false,
+            "ref": "Terminal"
+          }
+        },
+        {
+          "direction": "in",
+          "name": "event",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 192,
+            "column": 5
+          },
+          "type": {
+            "kind": "value_struct",
+            "ref": "MouseEvent"
+          }
+        },
+        {
+          "direction": "in",
+          "name": "size",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 193,
+            "column": 5
+          },
+          "type": {
+            "kind": "value_struct",
+            "ref": "RenderSize"
+          }
+        },
+        {
+          "direction": "in",
+          "name": "any_button_pressed",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 194,
+            "column": 5
+          },
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "return": {
+        "error_set": [
+          "NoSpaceLeft"
+        ],
+        "kind": "error_union",
+        "payload": {
+          "bits": 64,
+          "is_usize": true,
+          "kind": "int",
+          "signed": false
+        }
+      },
+      "source": {
+        "path": "encode.zig",
+        "line": 189,
+        "column": 8
+      },
+      "symbol": "zg_encode_mouse_into"
+    },
+    {
+      "doc": "Encode a focus event directly into `dst` and return how many bytes were\nwritten. A 3-byte buffer is always sufficient (`\\x1b[I` or `\\x1b[O`).\nReturns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially\nwritten).",
+      "name": "encodeFocusInto",
+      "package": "input",
+      "ownership": "borrowed",
+      "params": [
+        {
+          "direction": "out",
+          "name": "dst",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 208,
+            "column": 5
+          },
+          "type": {
+            "const": false,
+            "element": {
+              "bits": 8,
+              "is_usize": false,
+              "kind": "int",
+              "signed": false
+            },
+            "kind": "slice"
+          },
+          "written": "return"
+        },
+        {
+          "direction": "in",
+          "name": "event",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 209,
+            "column": 5
+          },
+          "type": {
+            "kind": "enum",
+            "ref": "FocusEvent"
+          }
+        }
+      ],
+      "return": {
+        "error_set": [
+          "NoSpaceLeft"
+        ],
+        "kind": "error_union",
+        "payload": {
+          "bits": 64,
+          "is_usize": true,
+          "kind": "int",
+          "signed": false
+        }
+      },
+      "source": {
+        "path": "encode.zig",
+        "line": 207,
+        "column": 8
+      },
+      "symbol": "zg_encode_focus_into"
     },
     {
       "doc": "Converts an ASCII character to a key, if possible. This returns\nnull if the character is unknown.\n\nNote that this can't distinguish between physical keys, i.e. '0'\nmay be from the number row or the keypad, but it always maps\nto '.zero'.\n\nThis is what we want, we want people to create keybindings that\nare independent of the physical key.",
@@ -1711,7 +1974,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 168,
+            "line": 220,
             "column": 5
           },
           "type": {
@@ -1724,7 +1987,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 169,
+            "line": 221,
             "column": 5
           },
           "type": {
@@ -1740,7 +2003,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 170,
+            "line": 222,
             "column": 5
           },
           "type": {
@@ -1766,7 +2029,7 @@
       },
       "source": {
         "path": "encode.zig",
-        "line": 167,
+        "line": 219,
         "column": 8
       },
       "symbol": "zg_encode_paste"
@@ -1965,7 +2228,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 859,
+            "line": 886,
             "column": 34
           },
           "type": {
@@ -1978,7 +2241,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 859,
+            "line": 886,
             "column": 55
           },
           "type": {
@@ -2005,7 +2268,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 859,
+        "line": 886,
         "column": 8
       },
       "zig_path": "newStream",
@@ -2259,7 +2522,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 5854,
+            "line": 5914,
             "column": 37
           },
           "type": {
@@ -2290,7 +2553,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5854,
+        "line": 5914,
         "column": 8
       },
       "symbol": "zg_terminal_plain_string"
@@ -2307,7 +2570,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 5859,
+            "line": 5919,
             "column": 46
           },
           "type": {
@@ -2338,7 +2601,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5859,
+        "line": 5919,
         "column": 8
       },
       "symbol": "zg_terminal_plain_string_unwrapped"
@@ -2629,7 +2892,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5868,
+        "line": 5928,
         "column": 8
       },
       "symbol": "zg_terminal_full_reset"
@@ -2645,7 +2908,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5918,
+        "line": 5978,
         "column": 8
       },
       "symbol": "zg_terminal_soft_reset"
@@ -3003,7 +3266,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4229,
+        "line": 4289,
         "column": 8
       },
       "symbol": "zg_terminal_back_index"
@@ -3019,7 +3282,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4248,
+        "line": 4308,
         "column": 8
       },
       "symbol": "zg_terminal_forward_index"
@@ -3036,7 +3299,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 5680,
+            "line": 5740,
             "column": 38
           },
           "type": {
@@ -3060,7 +3323,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5680,
+        "line": 5740,
         "column": 8
       },
       "symbol": "zg_terminal_switch_screen"
@@ -3076,7 +3339,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 5760,
+            "line": 5820,
             "column": 5
           },
           "type": {
@@ -3090,7 +3353,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 5761,
+            "line": 5821,
             "column": 5
           },
           "type": {
@@ -3110,7 +3373,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5758,
+        "line": 5818,
         "column": 8
       },
       "symbol": "zg_terminal_switch_screen_mode"
@@ -3183,7 +3446,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4733,
+            "line": 4793,
             "column": 41
           },
           "type": {
@@ -3214,7 +3477,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4733,
+        "line": 4793,
         "column": 8
       },
       "zig_path": "Terminal.printAttributes",
@@ -3378,42 +3641,8 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 91,
-            "column": 36
-          },
-          "type": {
-            "bits": 64,
-            "is_usize": true,
-            "kind": "int",
-            "signed": false
-          }
-        }
-      ],
-      "receiver": "Terminal",
-      "return": {
-        "kind": "void"
-      },
-      "source": {
-        "path": "config.zig",
-        "line": 91,
-        "column": 8
-      },
-      "zig_path": "setTabstop",
-      "symbol": "zg_terminal_set_tabstop"
-    },
-    {
-      "doc": "Remove the tabstop at an absolute column, if there is one.",
-      "name": "unsetTabstop",
-      "ownership": "borrowed",
-      "params": [
-        {
-          "direction": "in",
-          "name": "col",
-          "name_source": "ast",
-          "retention": "borrowed",
-          "source": {
             "line": 96,
-            "column": 38
+            "column": 36
           },
           "type": {
             "bits": 64,
@@ -3432,6 +3661,40 @@
         "line": 96,
         "column": 8
       },
+      "zig_path": "setTabstop",
+      "symbol": "zg_terminal_set_tabstop"
+    },
+    {
+      "doc": "Remove the tabstop at an absolute column, if there is one.",
+      "name": "unsetTabstop",
+      "ownership": "borrowed",
+      "params": [
+        {
+          "direction": "in",
+          "name": "col",
+          "name_source": "ast",
+          "retention": "borrowed",
+          "source": {
+            "line": 101,
+            "column": 38
+          },
+          "type": {
+            "bits": 64,
+            "is_usize": true,
+            "kind": "int",
+            "signed": false
+          }
+        }
+      ],
+      "receiver": "Terminal",
+      "return": {
+        "kind": "void"
+      },
+      "source": {
+        "path": "config.zig",
+        "line": 101,
+        "column": 8
+      },
       "zig_path": "unsetTabstop",
       "symbol": "zg_terminal_unset_tabstop"
     },
@@ -3446,7 +3709,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 103,
+            "line": 108,
             "column": 39
           },
           "type": {
@@ -3463,7 +3726,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 103,
+        "line": 108,
         "column": 8
       },
       "zig_path": "resetTabstops",
@@ -3789,7 +4052,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 3699,
+            "line": 3736,
             "column": 37
           },
           "type": {
@@ -3806,7 +4069,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 3699,
+        "line": 3736,
         "column": 8
       },
       "symbol": "zg_terminal_insert_lines"
@@ -3822,7 +4085,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 3873,
+            "line": 3922,
             "column": 37
           },
           "type": {
@@ -3839,7 +4102,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 3873,
+        "line": 3922,
         "column": 8
       },
       "symbol": "zg_terminal_delete_lines"
@@ -3855,7 +4118,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4032,
+            "line": 4092,
             "column": 38
           },
           "type": {
@@ -3872,7 +4135,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4032,
+        "line": 4092,
         "column": 8
       },
       "symbol": "zg_terminal_insert_blanks"
@@ -3888,7 +4151,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4133,
+            "line": 4193,
             "column": 37
           },
           "type": {
@@ -3905,7 +4168,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4133,
+        "line": 4193,
         "column": 8
       },
       "symbol": "zg_terminal_delete_chars"
@@ -3921,7 +4184,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4189,
+            "line": 4249,
             "column": 39
           },
           "type": {
@@ -3938,7 +4201,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4189,
+        "line": 4249,
         "column": 8
       },
       "symbol": "zg_terminal_insert_columns"
@@ -3954,7 +4217,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4209,
+            "line": 4269,
             "column": 39
           },
           "type": {
@@ -3971,7 +4234,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4209,
+        "line": 4269,
         "column": 8
       },
       "symbol": "zg_terminal_delete_columns"
@@ -3986,7 +4249,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4275,
+            "line": 4335,
             "column": 36
           },
           "type": {
@@ -4003,7 +4266,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4275,
+        "line": 4335,
         "column": 8
       },
       "symbol": "zg_terminal_erase_chars"
@@ -4019,7 +4282,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4329,
+            "line": 4389,
             "column": 5
           },
           "type": {
@@ -4033,7 +4296,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4330,
+            "line": 4390,
             "column": 5
           },
           "type": {
@@ -4047,7 +4310,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4327,
+        "line": 4387,
         "column": 8
       },
       "symbol": "zg_terminal_erase_line"
@@ -4063,7 +4326,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4443,
+            "line": 4503,
             "column": 5
           },
           "type": {
@@ -4077,7 +4340,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4444,
+            "line": 4504,
             "column": 5
           },
           "type": {
@@ -4091,7 +4354,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4441,
+        "line": 4501,
         "column": 8
       },
       "symbol": "zg_terminal_erase_display"
@@ -4114,7 +4377,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4586,
+        "line": 4646,
         "column": 8
       },
       "symbol": "zg_terminal_decaln"
@@ -4131,7 +4394,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4914,
+            "line": 4974,
             "column": 5
           },
           "type": {
@@ -4164,7 +4427,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4915,
+            "line": 4975,
             "column": 5
           },
           "type": {
@@ -4186,7 +4449,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4912,
+        "line": 4972,
         "column": 8
       },
       "symbol": "zg_terminal_resize"
@@ -4212,7 +4475,7 @@
         },
         {
           "direction": "in",
-          "name": "width",
+          "name": "cols",
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
@@ -4228,7 +4491,7 @@
         },
         {
           "direction": "in",
-          "name": "height",
+          "name": "rows",
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
@@ -4422,7 +4685,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 5570,
+            "line": 5630,
             "column": 32
           },
           "type": {
@@ -4449,7 +4712,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5570,
+        "line": 5630,
         "column": 8
       },
       "symbol": "zg_terminal_set_pwd"
@@ -4477,7 +4740,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5587,
+        "line": 5647,
         "column": 8
       },
       "zig_path": "Terminal.getPwd",
@@ -4506,7 +4769,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5635,
+        "line": 5695,
         "column": 8
       },
       "zig_path": "Terminal.getTitle",
@@ -4524,7 +4787,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 5618,
+            "line": 5678,
             "column": 34
           },
           "type": {
@@ -4551,7 +4814,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5618,
+        "line": 5678,
         "column": 8
       },
       "symbol": "zg_terminal_set_title"
@@ -4670,7 +4933,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 347,
+            "line": 349,
             "column": 43
           },
           "type": {
@@ -4685,7 +4948,7 @@
       },
       "source": {
         "path": "terminal.zig",
-        "line": 347,
+        "line": 349,
         "column": 8
       },
       "zig_path": "modeEnabled",
@@ -4702,7 +4965,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 355,
+            "line": 357,
             "column": 33
           },
           "type": {
@@ -4716,7 +4979,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 355,
+            "line": 357,
             "column": 45
           },
           "type": {
@@ -4730,7 +4993,7 @@
       },
       "source": {
         "path": "terminal.zig",
-        "line": 355,
+        "line": 357,
         "column": 8
       },
       "zig_path": "setMode",
@@ -4989,7 +5252,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4837,
+            "line": 4897,
             "column": 33
           },
           "type": {
@@ -5002,7 +5265,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4837,
+            "line": 4897,
             "column": 51
           },
           "type": {
@@ -5024,7 +5287,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4837,
+        "line": 4897,
         "column": 8
       },
       "symbol": "zg_terminal_deccolm"
@@ -5123,7 +5386,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 332,
+            "line": 333,
             "column": 51
           },
           "type": {
@@ -5138,7 +5401,7 @@
       },
       "source": {
         "path": "terminal.zig",
-        "line": 332,
+        "line": 333,
         "column": 8
       },
       "zig_path": "setDefaultForegroundColor",
@@ -5155,7 +5418,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 337,
+            "line": 339,
             "column": 47
           },
           "type": {
@@ -5170,7 +5433,7 @@
       },
       "source": {
         "path": "terminal.zig",
-        "line": 337,
+        "line": 339,
         "column": 8
       },
       "zig_path": "setDefaultCursorColor",
@@ -5352,7 +5615,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 33,
+            "line": 34,
             "column": 43
           },
           "type": {
@@ -5369,7 +5632,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 33,
+        "line": 34,
         "column": 8
       },
       "zig_path": "resetPaletteColor",
@@ -5386,7 +5649,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 38,
+        "line": 40,
         "column": 8
       },
       "zig_path": "resetPalette",
@@ -5404,7 +5667,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 49,
+            "line": 52,
             "column": 48
           },
           "type": {
@@ -5417,7 +5680,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 49,
+            "line": 52,
             "column": 64
           },
           "type": {
@@ -5433,7 +5696,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 49,
+            "line": 52,
             "column": 73
           },
           "type": {
@@ -5454,7 +5717,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 49,
+        "line": 52,
         "column": 8
       },
       "zig_path": "setDefaultPaletteColor",
@@ -5472,7 +5735,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 56,
+            "line": 60,
             "column": 45
           },
           "type": {
@@ -5486,7 +5749,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 56,
+        "line": 60,
         "column": 8
       },
       "zig_path": "resetDefaultPalette",
@@ -5503,7 +5766,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 62,
+            "line": 67,
             "column": 40
           },
           "type": {
@@ -5517,7 +5780,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 62,
+            "line": 67,
             "column": 52
           },
           "type": {
@@ -5531,7 +5794,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 62,
+        "line": 67,
         "column": 8
       },
       "zig_path": "setDefaultMode",
@@ -5548,7 +5811,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 67,
+        "line": 72,
         "column": 8
       },
       "zig_path": "resetModes",
@@ -5565,7 +5828,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 75,
+            "line": 80,
             "column": 34
           },
           "type": {
@@ -5580,7 +5843,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 75,
+        "line": 80,
         "column": 8
       },
       "zig_path": "saveMode",
@@ -5597,7 +5860,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 83,
+            "line": 88,
             "column": 37
           },
           "type": {
@@ -5612,7 +5875,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 83,
+        "line": 88,
         "column": 8
       },
       "zig_path": "restoreMode",
@@ -5630,7 +5893,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4692,
+            "line": 4752,
             "column": 5
           },
           "type": {
@@ -5643,7 +5906,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 4693,
+            "line": 4753,
             "column": 5
           },
           "type": {
@@ -5660,7 +5923,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4690,
+        "line": 4750,
         "column": 8
       },
       "symbol": "zg_terminal_set_kitty_graphics_size_limit"
@@ -5680,7 +5943,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 133,
+            "line": 138,
             "column": 5
           },
           "type": {
@@ -5693,7 +5956,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 134,
+            "line": 139,
             "column": 5
           },
           "type": {
@@ -5708,7 +5971,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 135,
+            "line": 140,
             "column": 5
           },
           "type": {
@@ -5735,7 +5998,7 @@
       },
       "source": {
         "path": "config.zig",
-        "line": 131,
+        "line": 136,
         "column": 8
       },
       "zig_path": "setKittyGraphicsLoadingLimits",
@@ -5752,7 +6015,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 364,
+            "line": 367,
             "column": 36
           },
           "type": {
@@ -5773,7 +6036,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 364,
+        "line": 367,
         "column": 8
       },
       "zig_path": "kittyImage",
@@ -5790,7 +6053,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 383,
+            "line": 386,
             "column": 40
           },
           "type": {
@@ -5806,7 +6069,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 383,
+            "line": 386,
             "column": 55
           },
           "type": {
@@ -5837,7 +6100,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 383,
+        "line": 386,
         "column": 8
       },
       "zig_path": "kittyImageData",
@@ -5854,7 +6117,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 404,
+            "line": 407,
             "column": 44
           },
           "type": {
@@ -5877,7 +6140,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 404,
+        "line": 407,
         "column": 8
       },
       "zig_path": "kittyAnimationTick",
@@ -6276,7 +6539,7 @@
       },
       "source": {
         "path": "terminal/Screen.zig",
-        "line": 1807,
+        "line": 1780,
         "column": 15
       },
       "symbol": "zg_screen_viewport_is_bottom"
@@ -6318,7 +6581,7 @@
       },
       "source": {
         "path": "terminal/Screen.zig",
-        "line": 3100,
+        "line": 3003,
         "column": 8
       },
       "symbol": "zg_screen_clear_selection"
@@ -6334,7 +6597,7 @@
       },
       "source": {
         "path": "terminal/Screen.zig",
-        "line": 2917,
+        "line": 2820,
         "column": 8
       },
       "symbol": "zg_screen_end_hyperlink"
@@ -8157,7 +8420,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 878,
+            "line": 905,
             "column": 34
           },
           "type": {
@@ -8171,7 +8434,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 878,
+        "line": 905,
         "column": 8
       },
       "zig_path": "freeStream",
@@ -8188,7 +8451,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 609,
+        "line": 615,
         "column": 12
       },
       "symbol": "zg_stream_at_ground"
@@ -8204,7 +8467,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 616,
+            "line": 622,
             "column": 43
           },
           "type": {
@@ -8226,7 +8489,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 616,
+        "line": 622,
         "column": 12
       },
       "symbol": "zg_stream_feed_until_ground"
@@ -8242,7 +8505,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 631,
+            "line": 637,
             "column": 37
           },
           "type": {
@@ -8262,7 +8525,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 631,
+            "line": 637,
             "column": 55
           },
           "type": {
@@ -8281,7 +8544,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 631,
+        "line": 637,
         "column": 12
       },
       "symbol": "zg_stream_feed_until"
@@ -8297,7 +8560,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 586,
+            "line": 592,
             "column": 46
           },
           "type": {
@@ -8321,7 +8584,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 586,
+        "line": 592,
         "column": 12
       },
       "symbol": "zg_stream_feed_through_hold_end"
@@ -8346,7 +8609,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 574,
+            "line": 580,
             "column": 32
           },
           "type": {
@@ -8367,7 +8630,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 574,
+        "line": 580,
         "column": 12
       },
       "symbol": "zg_stream_feed"
@@ -8393,7 +8656,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 720,
+        "line": 731,
         "column": 12
       },
       "symbol": "zg_stream_next_event_value"
@@ -8405,11 +8668,11 @@
       "params": [
         {
           "direction": "in",
-          "name": "width",
+          "name": "cols",
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 668,
+            "line": 679,
             "column": 9
           },
           "type": {
@@ -8421,11 +8684,11 @@
         },
         {
           "direction": "in",
-          "name": "height",
+          "name": "rows",
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 669,
+            "line": 680,
             "column": 9
           },
           "type": {
@@ -8441,7 +8704,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 670,
+            "line": 681,
             "column": 9
           },
           "type": {
@@ -8457,7 +8720,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 671,
+            "line": 682,
             "column": 9
           },
           "type": {
@@ -8481,7 +8744,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 666,
+        "line": 677,
         "column": 12
       },
       "symbol": "zg_stream_resize_cells"
@@ -8497,7 +8760,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 755,
+            "line": 766,
             "column": 46
           },
           "type": {
@@ -8514,7 +8777,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 755,
+        "line": 766,
         "column": 12
       },
       "symbol": "zg_stream_set_unknown_max_bytes"
@@ -8531,7 +8794,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 770,
+            "line": 781,
             "column": 44
           },
           "type": {
@@ -8552,7 +8815,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 770,
+            "line": 781,
             "column": 62
           },
           "type": {
@@ -8573,7 +8836,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 770,
+        "line": 781,
         "column": 12
       },
       "symbol": "zg_stream_set_version_report"
@@ -8590,7 +8853,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 787,
+            "line": 798,
             "column": 46
           },
           "type": {
@@ -8611,7 +8874,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 787,
+        "line": 798,
         "column": 12
       },
       "symbol": "zg_stream_set_enquiry_response"
@@ -8627,7 +8890,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 802,
+            "line": 813,
             "column": 46
           },
           "type": {
@@ -8642,7 +8905,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 802,
+        "line": 813,
         "column": 12
       },
       "symbol": "zg_stream_color_scheme_changed"
@@ -8658,7 +8921,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 815,
+        "line": 826,
         "column": 12
       },
       "symbol": "zg_stream_clear_color_scheme"
@@ -8676,7 +8939,7 @@
           "name_source": "ast",
           "retention": "retained",
           "source": {
-            "line": 142,
+            "line": 239,
             "column": 30
           },
           "type": {
@@ -8722,7 +8985,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 142,
+            "line": 239,
             "column": 48
           },
           "type": {
@@ -8739,11 +9002,28 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 142,
+        "line": 239,
         "column": 8
       },
       "zig_path": "onDrag",
       "symbol": "zg_stream_on_drag"
+    },
+    {
+      "doc": "Remove any registered drag and drop handler. The Go callback handle slot is\nreleased on the next registration or when the stream closes.",
+      "name": "clearDrag",
+      "ownership": "borrowed",
+      "params": [],
+      "receiver": "Stream",
+      "return": {
+        "kind": "void"
+      },
+      "source": {
+        "path": "dnd.zig",
+        "line": 246,
+        "column": 8
+      },
+      "zig_path": "clearDrag",
+      "symbol": "zg_stream_clear_drag"
     },
     {
       "doc": "Whether a program is currently registered to accept drops.\n\nFalse is the normal state, and the answer to \"should I hand this drag to\nthe program or handle it myself\".",
@@ -8756,7 +9036,7 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 151,
+        "line": 255,
         "column": 8
       },
       "zig_path": "dragActive",
@@ -8781,7 +9061,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "dnd.zig",
-        "line": 160,
+        "line": 264,
         "column": 8
       },
       "zig_path": "dragRegisteredMimes",
@@ -8802,7 +9082,7 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 168,
+        "line": 272,
         "column": 8
       },
       "zig_path": "dragClientAccepted",
@@ -8819,7 +9099,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 179,
+            "line": 283,
             "column": 32
           },
           "type": {
@@ -8834,7 +9114,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 179,
+            "line": 283,
             "column": 46
           },
           "type": {
@@ -8862,7 +9142,7 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 179,
+        "line": 283,
         "column": 8
       },
       "zig_path": "dragMove",
@@ -8886,14 +9166,14 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 191,
+        "line": 301,
         "column": 8
       },
       "zig_path": "dragLeave",
       "symbol": "zg_stream_drag_leave"
     },
     {
-      "doc": "Stage one representation of a drop.\n\nStaged rather than passed to `dragDrop` because a drop is a list of\n(type, bytes) pairs and a slice of slices has no C representation. Call it\nonce per representation, in the order `dragMove` offered them, then\n`dragDrop`. The bytes are copied.",
+      "doc": "Stage one representation of a drop.\n\nStaged rather than passed to `dragDrop` because a drop is a list of\n(type, bytes) pairs and a slice of slices has no C representation. Call it\nonce per representation, in the order `dragMove` offered them, then\n`dragDrop` on the stream that is fed the program's output. The bytes are\ncopied.",
       "name": "dragAddItem",
       "ownership": "borrowed",
       "params": [
@@ -8904,7 +9184,7 @@
           "retention": "borrowed",
           "semantic": "utf8_string",
           "source": {
-            "line": 205,
+            "line": 316,
             "column": 35
           },
           "type": {
@@ -8924,7 +9204,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 205,
+            "line": 316,
             "column": 53
           },
           "type": {
@@ -8952,14 +9232,14 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 205,
+        "line": 316,
         "column": 8
       },
       "zig_path": "dragAddItem",
       "symbol": "zg_stream_drag_add_item"
     },
     {
-      "doc": "Drop the staged representations onto the program.\n\nThe terminal copies and holds them until the program has read what it\nwants and concluded, which arrives as a `concluded_*` event. The staging\nlist is emptied either way, so a failed drop does not leak into the next.",
+      "doc": "Drop the staged representations onto the program.\n\nCall this on the stream that is fed the program's output: that stream holds\nthe staged bytes until the program reads them and concludes, or until a new\ndrag replaces the drop. The staging list is emptied either way, so a failed\ndrop does not leak into the next.",
       "name": "dragDrop",
       "ownership": "borrowed",
       "params": [
@@ -8969,7 +9249,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 220,
+            "line": 332,
             "column": 32
           },
           "type": {
@@ -8991,7 +9271,7 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 220,
+        "line": 332,
         "column": 8
       },
       "zig_path": "dragDrop",
@@ -9008,14 +9288,14 @@
       },
       "source": {
         "path": "dnd.zig",
-        "line": 231,
+        "line": 360,
         "column": 8
       },
       "zig_path": "dragClearItems",
       "symbol": "zg_stream_drag_clear_items"
     },
     {
-      "doc": "Registers a synchronous clipboard-write handler. A nil callback returns ErrNilCallback without replacing the existing handler.",
+      "doc": "Registers a synchronous clipboard-write handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardWriteRequest to remove it.",
       "name": "onClipboardWriteRequest",
       "ownership": "borrowed",
       "params": [
@@ -9027,7 +9307,7 @@
           "name_source": "ast",
           "retention": "retained",
           "source": {
-            "line": 823,
+            "line": 834,
             "column": 9
           },
           "type": {
@@ -9060,7 +9340,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 824,
+            "line": 835,
             "column": 9
           },
           "type": {
@@ -9077,13 +9357,29 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 821,
+        "line": 832,
         "column": 12
       },
       "symbol": "zg_stream_on_clipboard_write_request"
     },
     {
-      "doc": "Registers a synchronous clipboard-read handler. A nil callback returns ErrNilCallback without replacing the existing handler.",
+      "doc": "Remove any registered clipboard-write handler; subsequent writes are\ndenied. The Go callback handle slot is released on the next registration\nor when the stream closes.",
+      "name": "clearClipboardWriteRequest",
+      "ownership": "borrowed",
+      "params": [],
+      "receiver": "Stream",
+      "return": {
+        "kind": "void"
+      },
+      "source": {
+        "path": "stream.zig",
+        "line": 844,
+        "column": 12
+      },
+      "symbol": "zg_stream_clear_clipboard_write_request"
+    },
+    {
+      "doc": "Registers a synchronous clipboard-read handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardReadRequest to remove it.",
       "name": "onClipboardReadRequest",
       "ownership": "borrowed",
       "params": [
@@ -9095,7 +9391,7 @@
           "name_source": "ast",
           "retention": "retained",
           "source": {
-            "line": 835,
+            "line": 854,
             "column": 9
           },
           "type": {
@@ -9128,7 +9424,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 836,
+            "line": 855,
             "column": 9
           },
           "type": {
@@ -9145,10 +9441,26 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 833,
+        "line": 852,
         "column": 12
       },
       "symbol": "zg_stream_on_clipboard_read_request"
+    },
+    {
+      "doc": "Remove any registered clipboard-read handler; subsequent reads are\ndenied. The Go callback handle slot is released on the next registration\nor when the stream closes.",
+      "name": "clearClipboardReadRequest",
+      "ownership": "borrowed",
+      "params": [],
+      "receiver": "Stream",
+      "return": {
+        "kind": "void"
+      },
+      "source": {
+        "path": "stream.zig",
+        "line": 864,
+        "column": 12
+      },
+      "symbol": "zg_stream_clear_clipboard_read_request"
     },
     {
       "doc": "Write the unfinished sequence suffix, when continuation tracking is on.",
@@ -9161,7 +9473,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 679,
+            "line": 690,
             "column": 45
           },
           "type": {
@@ -9183,10 +9495,26 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 679,
+        "line": 690,
         "column": 12
       },
       "symbol": "zg_stream_write_continuation"
+    },
+    {
+      "doc": "Whether any queued stream events are waiting to be drained.",
+      "name": "hasEvents",
+      "ownership": "borrowed",
+      "params": [],
+      "receiver": "Stream",
+      "return": {
+        "kind": "bool"
+      },
+      "source": {
+        "path": "stream.zig",
+        "line": 643,
+        "column": 12
+      },
+      "symbol": "zg_stream_has_events"
     },
     {
       "doc": "Whether the terminal has answered a query since the last `writeReplies`.",
@@ -9199,7 +9527,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 637,
+        "line": 648,
         "column": 12
       },
       "symbol": "zg_stream_has_replies"
@@ -9215,7 +9543,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 686,
+            "line": 697,
             "column": 41
           },
           "type": {
@@ -9261,7 +9589,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 686,
+        "line": 697,
         "column": 12
       },
       "symbol": "zg_stream_write_snapshot"
@@ -9277,7 +9605,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 650,
+            "line": 661,
             "column": 40
           },
           "type": {
@@ -9297,7 +9625,7 @@
       },
       "source": {
         "path": "stream.zig",
-        "line": 650,
+        "line": 661,
         "column": 12
       },
       "symbol": "zg_stream_write_replies"
@@ -10640,7 +10968,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 78,
+        "line": 77,
         "column": 8
       },
       "symbol": "zg_new_render_state"
@@ -10679,22 +11007,23 @@
     },
     {
       "covers": [
+        "RenderState.update",
         "RenderState.beginUpdate",
         "RenderState.endUpdate"
       ],
-      "doc": "Update the render state to the latest terminal state.\n\nThis is a convenience function that performs a full update in\none call, equivalent to `beginUpdate` immediately followed by\n`endUpdate`. Callers that hold a lock over the terminal state\nshould prefer calling the two phases directly so that the lock\nis only held for `beginUpdate`.\n\nThis will reset the terminal dirty state since it is consumed\nby this render state update.",
-      "name": "update",
+      "doc": "Snapshot `t`'s viewport into `self`.\n\nWraps ghostty's `RenderState.update` so dynamic default foreground or\nbackground changes (OSC 10/11/110/111) also raise `dirty` to `.full`:\n`RenderCell` bakes the resolved defaults into every cell, and ghostty\nupdates `colors` without marking rows dirty when only those defaults move.",
+      "name": "renderUpdate",
       "ownership": "borrowed",
       "params": [
         {
           "direction": "in",
           "injected": "allocator",
-          "name": "alloc",
+          "name": "gpa",
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 913,
-            "column": 9
+            "line": 87,
+            "column": 41
           },
           "type": {
             "kind": "void"
@@ -10703,11 +11032,11 @@
         {
           "direction": "in",
           "name": "t",
-          "name_source": "sidecar",
+          "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 914,
-            "column": 9
+            "line": 87,
+            "column": 57
           },
           "type": {
             "const": false,
@@ -10728,11 +11057,12 @@
         }
       },
       "source": {
-        "path": "terminal/render.zig",
-        "line": 911,
-        "column": 12
+        "path": "render.zig",
+        "line": 87,
+        "column": 8
       },
-      "symbol": "zg_render_state_update"
+      "zig_path": "renderUpdate",
+      "symbol": "zg_render_state_render_update"
     },
     {
       "doc": "Mark all render-state data as consumed by the renderer.\n\nThis clears both the global dirty state and every per-row dirty flag.\nCallers that only consume part of a frame should clear the two layers\nindividually instead.",
@@ -10745,7 +11075,7 @@
       },
       "source": {
         "path": "terminal/render.zig",
-        "line": 1481,
+        "line": 1491,
         "column": 12
       },
       "symbol": "zg_render_state_clean"
@@ -10762,7 +11092,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 305,
+        "line": 330,
         "column": 8
       },
       "zig_path": "renderCursor",
@@ -10780,7 +11110,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 322,
+        "line": 347,
         "column": 8
       },
       "zig_path": "renderColors",
@@ -10800,7 +11130,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 83,
+        "line": 99,
         "column": 8
       },
       "zig_path": "renderCellCount",
@@ -10817,7 +11147,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 89,
+            "line": 105,
             "column": 40
           },
           "type": {
@@ -10846,7 +11176,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 89,
+        "line": 105,
         "column": 8
       },
       "zig_path": "renderCells",
@@ -10864,11 +11194,28 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 184,
+        "line": 200,
         "column": 8
       },
       "zig_path": "renderDirty",
       "symbol": "zg_render_state_render_dirty"
+    },
+    {
+      "doc": "Discard the cached frame so the next `update` rebuilds every row and\nre-snapshots the palette and colors, without freeing internal buffers.\nUntil the next `update`, `dirty` is `full` and `rows`/`cols` are zero.",
+      "name": "renderInvalidate",
+      "ownership": "borrowed",
+      "params": [],
+      "receiver": "RenderState",
+      "return": {
+        "kind": "void"
+      },
+      "source": {
+        "path": "render.zig",
+        "line": 211,
+        "column": 8
+      },
+      "zig_path": "renderInvalidate",
+      "symbol": "zg_render_state_render_invalidate"
     },
     {
       "doc": "Write the indexes of the dirty viewport rows into `dst`, top to bottom,\nand report how many there are. `error.NoSpaceLeft` if `dst` is shorter\nthan that; size it to `rows`.",
@@ -10881,7 +11228,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 195,
+            "line": 220,
             "column": 44
           },
           "type": {
@@ -10912,7 +11259,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 195,
+        "line": 220,
         "column": 8
       },
       "zig_path": "renderDirtyRows",
@@ -10929,7 +11276,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 101,
+            "line": 117,
             "column": 43
           },
           "type": {
@@ -10945,7 +11292,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 101,
+            "line": 117,
             "column": 51
           },
           "type": {
@@ -10974,7 +11321,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 101,
+        "line": 117,
         "column": 8
       },
       "zig_path": "renderRowCells",
@@ -10991,7 +11338,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 211,
+            "line": 236,
             "column": 44
           },
           "type": {
@@ -11007,7 +11354,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 211,
+            "line": 236,
             "column": 52
           },
           "type": {
@@ -11024,7 +11371,7 @@
           "retention": "borrowed",
           "semantic": "codepoint",
           "source": {
-            "line": 211,
+            "line": 236,
             "column": 60
           },
           "type": {
@@ -11055,7 +11402,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 211,
+        "line": 236,
         "column": 8
       },
       "zig_path": "renderGraphemes",
@@ -11076,7 +11423,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 239,
+            "line": 264,
             "column": 46
           },
           "type": {
@@ -11089,7 +11436,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 239,
+            "line": 264,
             "column": 62
           },
           "type": {
@@ -11105,7 +11452,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 239,
+            "line": 264,
             "column": 70
           },
           "type": {
@@ -11140,7 +11487,7 @@
       "return_semantic": "utf8_string",
       "source": {
         "path": "render.zig",
-        "line": 239,
+        "line": 264,
         "column": 8
       },
       "zig_path": "renderHyperlinkAt",
@@ -11163,7 +11510,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 407,
+        "line": 432,
         "column": 8
       },
       "zig_path": "renderImagePlacementCount",
@@ -11180,7 +11527,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 421,
+            "line": 447,
             "column": 50
           },
           "type": {
@@ -11209,7 +11556,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 421,
+        "line": 447,
         "column": 8
       },
       "zig_path": "renderImagePlacements",
@@ -11232,7 +11579,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 470,
+        "line": 497,
         "column": 8
       },
       "zig_path": "renderImagePlacementsGeneration",
@@ -11252,7 +11599,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 167,
+            "line": 170,
             "column": 23
           },
           "type": {
@@ -11274,7 +11621,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 167,
+        "line": 170,
         "column": 8
       },
       "symbol": "zg_new_kitty_images"
@@ -11290,7 +11637,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 173,
+            "line": 176,
             "column": 44
           },
           "type": {
@@ -11304,7 +11651,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 173,
+        "line": 176,
         "column": 8
       },
       "zig_path": "freeKittyImages",
@@ -11321,7 +11668,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 185,
+            "line": 188,
             "column": 40
           },
           "type": {
@@ -11344,7 +11691,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 185,
+        "line": 188,
         "column": 8
       },
       "zig_path": "kittyUpdate",
@@ -11364,7 +11711,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 332,
+        "line": 335,
         "column": 8
       },
       "zig_path": "kittyPlacementCount",
@@ -11381,7 +11728,7 @@
           "name_source": "ast",
           "retention": "borrowed",
           "source": {
-            "line": 337,
+            "line": 340,
             "column": 44
           },
           "type": {
@@ -11410,7 +11757,7 @@
       },
       "source": {
         "path": "kitty.zig",
-        "line": 337,
+        "line": 340,
         "column": 8
       },
       "zig_path": "kittyPlacements",
@@ -13101,6 +13448,30 @@
                 {
                   "function": "stream.Stream.onClipboardWriteRequest",
                   "name": "OnClipboardWriteRequest"
+                },
+                {
+                  "function": "onDrag",
+                  "name": "OnDrag"
+                },
+                {
+                  "function": "stream.Stream.hasEvents",
+                  "name": "HasEvents"
+                },
+                {
+                  "function": "stream.Stream.hasReplies",
+                  "name": "HasReplies"
+                },
+                {
+                  "function": "stream.Stream.writeReplies",
+                  "name": "WriteReplies"
+                },
+                {
+                  "function": "stream.Stream.feedThroughHoldEnd",
+                  "name": "FeedThroughHoldEnd"
+                },
+                {
+                  "function": "stream.Stream.resizeCells",
+                  "name": "ResizeCells"
                 }
               ]
             }
@@ -13113,6 +13484,10 @@
             {
               "constructor": "terminal.Terminal.init",
               "field": "max_scrollback_lines"
+            },
+            {
+              "constructor": "terminal.Terminal.init",
+              "field": "default_cursor_style"
             },
             {
               "constructor": "terminal.Terminal.init",
@@ -13656,7 +14031,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 5832,
+        "line": 5892,
         "column": 11
       },
       "zig_path": "terminal.Terminal.SwitchScreenMode"
@@ -14911,7 +15286,7 @@
       },
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4825,
+        "line": 4885,
         "column": 11
       },
       "zig_path": "terminal.Terminal.DeccolmMode"
@@ -15407,7 +15782,7 @@
       "name": "KittyGraphicsMediums",
       "source": {
         "path": "config.zig",
-        "line": 111,
+        "line": 116,
         "column": 11
       },
       "zig_path": "config.KittyGraphicsMediums"
@@ -15693,6 +16068,7 @@
     {
       "exhaustive": true,
       "ext": {
+        "PANICS": {},
         "CONVENIENCE": {
           "feature": "clipboard_reply",
           "target": "stream.ClipboardRequest",
@@ -15898,7 +16274,7 @@
       "text": true,
       "source": {
         "path": "dnd.zig",
-        "line": 31,
+        "line": 56,
         "column": 11
       },
       "zig_path": "dnd.DragEvent"
@@ -15930,7 +16306,7 @@
       "text": true,
       "source": {
         "path": "dnd.zig",
-        "line": 48,
+        "line": 73,
         "column": 11
       },
       "zig_path": "dnd.DragOperation"
@@ -15982,7 +16358,7 @@
       "registered_value": true,
       "source": {
         "path": "dnd.zig",
-        "line": 56,
+        "line": 81,
         "column": 11
       },
       "zig_path": "dnd.DragOperations"
@@ -16044,7 +16420,7 @@
       "name": "DragMove",
       "source": {
         "path": "dnd.zig",
-        "line": 63,
+        "line": 88,
         "column": 11
       },
       "zig_path": "dnd.DragMove"
@@ -16104,7 +16480,7 @@
       "registered_value": true,
       "source": {
         "path": "dnd.zig",
-        "line": 93,
+        "line": 118,
         "column": 11
       },
       "zig_path": "dnd.DragNotice"
@@ -16227,7 +16603,7 @@
       "name": "FeedBoundary",
       "source": {
         "path": "stream.zig",
-        "line": 890,
+        "line": 919,
         "column": 11
       },
       "zig_path": "stream.FeedBoundary"
@@ -16316,7 +16692,7 @@
       "registered_value": true,
       "source": {
         "path": "stream.zig",
-        "line": 906,
+        "line": 935,
         "column": 11
       },
       "zig_path": "stream.FeedBoundaries"
@@ -16400,7 +16776,7 @@
       "name": "FeedStop",
       "source": {
         "path": "stream.zig",
-        "line": 981,
+        "line": 1010,
         "column": 11
       },
       "zig_path": "stream.FeedStop"
@@ -16432,7 +16808,7 @@
       "text": true,
       "source": {
         "path": "stream.zig",
-        "line": 946,
+        "line": 975,
         "column": 11
       },
       "zig_path": "stream.ControlString"
@@ -16462,7 +16838,7 @@
       "text": true,
       "source": {
         "path": "stream.zig",
-        "line": 949,
+        "line": 978,
         "column": 11
       },
       "zig_path": "stream.ControlStringStart"
@@ -16507,7 +16883,7 @@
       "text": true,
       "source": {
         "path": "stream.zig",
-        "line": 960,
+        "line": 989,
         "column": 11
       },
       "zig_path": "stream.ControlStringEnd"
@@ -16928,7 +17304,7 @@
       "name": "KittyImages",
       "source": {
         "path": "kitty.zig",
-        "line": 155,
+        "line": 158,
         "column": 11
       },
       "zig_path": "kitty.KittyImages"
@@ -17169,7 +17545,7 @@
       "registered_value": true,
       "source": {
         "path": "render.zig",
-        "line": 276,
+        "line": 301,
         "column": 11
       },
       "zig_path": "render.RenderCursor"
@@ -17214,7 +17590,7 @@
       "name": "RenderColors",
       "source": {
         "path": "render.zig",
-        "line": 290,
+        "line": 315,
         "column": 11
       },
       "zig_path": "render.RenderColors"
@@ -17250,7 +17626,7 @@
           }
         },
         {
-          "doc": "Style bits for this cell -- bold, underline, selection and the rest.\nCarried as the backing integer in array positions; read a named field\noff it with `CellFlagsFromBacking`.",
+          "doc": "Style bits for this cell -- bold, underline, selection and the rest.",
           "name": "flags",
           "type": {
             "kind": "value_struct",
@@ -17263,7 +17639,7 @@
       "name": "RenderCell",
       "source": {
         "path": "render.zig",
-        "line": 60,
+        "line": 61,
         "column": 11
       },
       "zig_path": "render.RenderCell"
@@ -17380,7 +17756,7 @@
       "registered_value": true,
       "source": {
         "path": "render.zig",
-        "line": 34,
+        "line": 35,
         "column": 11
       },
       "zig_path": "render.CellFlags"
@@ -17419,7 +17795,7 @@
       },
       "source": {
         "path": "terminal/page.zig",
-        "line": 2459,
+        "line": 2545,
         "column": 15
       },
       "zig_path": "terminal.page.Cell.Wide"
@@ -17453,7 +17829,7 @@
       },
       "source": {
         "path": "render.zig",
-        "line": 173,
+        "line": 189,
         "column": 11
       },
       "zig_path": "render.RenderDirty"
@@ -17877,7 +18253,7 @@
       "name": "RenderImagePlacement",
       "source": {
         "path": "render.zig",
-        "line": 358,
+        "line": 383,
         "column": 11
       },
       "zig_path": "render.RenderImagePlacement"
@@ -17912,7 +18288,7 @@
       "text": true,
       "source": {
         "path": "render.zig",
-        "line": 339,
+        "line": 364,
         "column": 11
       },
       "zig_path": "render.RenderImageKind"
@@ -17992,7 +18368,7 @@
       "name": "KittyImage",
       "source": {
         "path": "kitty.zig",
-        "line": 344,
+        "line": 347,
         "column": 11
       },
       "zig_path": "kitty.KittyImage"
@@ -18170,7 +18546,7 @@
       "name": "Resize",
       "source": {
         "path": "terminal/Terminal.zig",
-        "line": 4870,
+        "line": 4930,
         "column": 11
       },
       "zig_path": "terminal.Terminal.Resize"
@@ -18199,5 +18575,5 @@
       "zig_path": "terminal.snapshot.snapshot.DecodeOptions"
     }
   ],
-  "zig_version": "0.17.0"
+  "zig_version": "0.17.1"
 }

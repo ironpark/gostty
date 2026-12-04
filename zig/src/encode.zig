@@ -163,6 +163,58 @@ pub fn encodeMouse(
     try vt.input.encodeMouse(writer, inner, opts);
 }
 
+/// Encode a key event directly into `dst` and return how many bytes were
+/// written, avoiding an `io.Writer` callback round-trip on hot input paths.
+/// A 64-byte buffer plus `len(utf8)` covers Kitty keyboard sequences.
+/// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+/// written).
+pub fn encodeKeyInto(
+    dst: []u8,
+    terminal: *const Terminal,
+    event: KeyEvent,
+    utf8: []const u8,
+) error{NoSpaceLeft}!usize {
+    var writer: std.Io.Writer = .fixed(dst);
+    encodeKey(&writer, terminal, event, utf8) catch |err| switch (err) {
+        error.WriteFailed => return error.NoSpaceLeft,
+    };
+    return writer.end;
+}
+
+/// Encode a mouse event directly into `dst` and return how many bytes were
+/// written, avoiding an `io.Writer` callback round-trip during high-rate mouse
+/// tracking. A 32-byte buffer covers every mouse encoding format.
+/// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+/// written).
+pub fn encodeMouseInto(
+    dst: []u8,
+    terminal: *const Terminal,
+    event: MouseEvent,
+    size: RenderSize,
+    any_button_pressed: bool,
+) error{NoSpaceLeft}!usize {
+    var writer: std.Io.Writer = .fixed(dst);
+    encodeMouse(&writer, terminal, event, size, any_button_pressed) catch |err| switch (err) {
+        error.WriteFailed => return error.NoSpaceLeft,
+    };
+    return writer.end;
+}
+
+/// Encode a focus event directly into `dst` and return how many bytes were
+/// written. A 3-byte buffer is always sufficient (`\x1b[I` or `\x1b[O`).
+/// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+/// written).
+pub fn encodeFocusInto(
+    dst: []u8,
+    event: FocusEvent,
+) error{NoSpaceLeft}!usize {
+    var writer: std.Io.Writer = .fixed(dst);
+    vt.input.encodeFocus(&writer, event) catch |err| switch (err) {
+        error.WriteFailed => return error.NoSpaceLeft,
+    };
+    return writer.end;
+}
+
 /// Encode `data` for pasting into `terminal`, respecting bracketed paste mode.
 pub fn encodePaste(
     writer: *std.Io.Writer,

@@ -448,3 +448,145 @@ func TestRenderCursorColor(t *testing.T) {
 		t.Errorf("Colors() = %+v; want cursor 0xff0000", colors)
 	}
 }
+
+// Changing palette entries, configured defaults, or dynamic OSC 10/11 default
+// colors marks the next RenderState.Update full so cells re-resolve
+// automatically. Invalidate forces the same full rebuild for any additional
+// render state on the same terminal.
+func TestRenderPaletteDirtyAndInvalidate(t *testing.T) {
+	term, stream := newStreamPair(t, 10, 2)
+	state, err := NewRenderState()
+	if err != nil {
+		t.Fatalf("NewRenderState: %v", err)
+	}
+	defer state.Close()
+
+	// Print a red cell using palette index 1 and a default-colored cell.
+	feed(t, stream, "\x1b[31mA\x1b[0mB")
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	state.Clean()
+
+	cells := make([]RenderCell, state.CellCount())
+
+	// Direct palette override via SetPaletteColor / ResetPaletteColor.
+	override := NewRGB(0xaa, 0xbb, 0xcc)
+	term.SetPaletteColor(1, override)
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after SetPaletteColor: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after SetPaletteColor = %v, want full", d)
+	}
+	if _, err := state.Cells(cells); err != nil {
+		t.Fatalf("Cells: %v", err)
+	}
+	if cells[0].Fg != override {
+		t.Errorf("cell 0 Fg = %v, want %v", cells[0].Fg, override)
+	}
+	state.Clean()
+
+	term.ResetPaletteColor(1)
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after ResetPaletteColor: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after ResetPaletteColor = %v, want full", d)
+	}
+	state.Clean()
+
+	// Updating the default palette and resetting must mark the next Update full
+	// and re-resolve the cell's foreground color.
+	want := NewRGB(0x12, 0x34, 0x56)
+	if err := term.SetDefaultPaletteColor(1, want); err != nil {
+		t.Fatalf("SetDefaultPaletteColor: %v", err)
+	}
+	term.ResetPalette()
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after palette change: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after palette change = %v, want full", d)
+	}
+	if _, err := state.Cells(cells); err != nil {
+		t.Fatalf("Cells: %v", err)
+	}
+	if cells[0].Fg != want {
+		t.Errorf("cell 0 Fg = %v, want %v", cells[0].Fg, want)
+	}
+	state.Clean()
+
+	term.ResetDefaultPalette()
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after ResetDefaultPalette: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after ResetDefaultPalette = %v, want full", d)
+	}
+	state.Clean()
+
+	// Configured default foreground/background setters mark dirty full.
+	defBg := NewRGB(0x01, 0x02, 0x03)
+	defFg := NewRGB(0xfe, 0xfd, 0xfc)
+	term.SetDefaultBackgroundColor(defBg)
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after SetDefaultBackgroundColor: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after SetDefaultBackgroundColor = %v, want full", d)
+	}
+	state.Clean()
+
+	term.SetDefaultForegroundColor(defFg)
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after SetDefaultForegroundColor: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after SetDefaultForegroundColor = %v, want full", d)
+	}
+	if _, err := state.Cells(cells); err != nil {
+		t.Fatalf("Cells: %v", err)
+	}
+	if cells[1].Bg != defBg || cells[1].Fg != defFg {
+		t.Errorf("cell 1 colors = (%v, %v), want (%v, %v)", cells[1].Fg, cells[1].Bg, defFg, defBg)
+	}
+	state.Clean()
+
+	// Dynamic OSC 10 / OSC 11 default color changes from the program must also
+	// raise Dirty() to RenderDirtyFull so partial-redraw renderers re-read
+	// cells with the newly resolved defaults.
+	feed(t, stream, "\x1b]10;#112233\x07\x1b]11;#445566\x07")
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after OSC 10/11: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() after OSC 10/11 = %v, want full", d)
+	}
+	if _, err := state.Cells(cells); err != nil {
+		t.Fatalf("Cells after OSC 10/11: %v", err)
+	}
+	if cells[1].Fg != NewRGB(0x11, 0x22, 0x33) || cells[1].Bg != NewRGB(0x44, 0x55, 0x66) {
+		t.Errorf("cell 1 after OSC 10/11 = (%v, %v), want (#112233, #445566)", cells[1].Fg, cells[1].Bg)
+	}
+	state.Clean()
+
+	// Invalidate forces a full rebuild on the next Update even when the
+	// terminal itself has not changed, and keeps the empty state coherent.
+	state.Invalidate()
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Fatalf("Dirty() right after Invalidate = %v, want full", d)
+	}
+	if state.Rows() != 0 || state.Cols() != 0 || state.ImagePlacementCount() != 0 {
+		t.Errorf("invalidated state not coherently empty: rows=%d cols=%d imgs=%d", state.Rows(), state.Cols(), state.ImagePlacementCount())
+	}
+	if err := state.Update(term); err != nil {
+		t.Fatalf("Update after Invalidate: %v", err)
+	}
+	if d := state.Dirty(); d != RenderDirtyFull {
+		t.Errorf("Dirty() after Update following Invalidate = %v, want full", d)
+	}
+	if state.Rows() != 2 || state.Cols() != 10 {
+		t.Errorf("dimensions after Invalidate+Update = %dx%d, want 10x2", state.Cols(), state.Rows())
+	}
+}

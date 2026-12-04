@@ -172,3 +172,106 @@ func TestDragLeave(t *testing.T) {
 		t.Errorf("DragLeave wrote %q, want a t=m leave event", got)
 	}
 }
+
+// Starting a new drag before the program concludes an active drop discards the
+// previous drop's data without firing a reentrant callback, and ClearDrag
+// stops subsequent callbacks.
+func TestDragDiscardedAndClearHandler(t *testing.T) {
+	term, stream := newStreamPair(t, 20, 3)
+
+	var events []DragEvent
+	stream.OnDrag(func(n DragNotice, _ string) {
+		events = append(events, n.Event)
+	})
+
+	feed(t, stream, "\x1b]72;t=a;text/plain\x1b\\")
+	if err := stream.DragAddItem("text/plain", []byte("first")); err != nil {
+		t.Fatalf("DragAddItem: %v", err)
+	}
+	if err := stream.DragDrop(DragMove{}); err != nil {
+		t.Fatalf("DragDrop: %v", err)
+	}
+	_ = replyString(t, stream)
+
+	// An out-of-bounds data request answers with ENOENT rather than crashing.
+	feed(t, stream, "\x1b]72;t=r:x=9\x1b\\")
+	if got := replyString(t, stream); !strings.Contains(got, "ENOENT") {
+		t.Errorf("OOB data request reply = %q, want ENOENT", got)
+	}
+
+	// Replacing an unconcluded drop with a second DragDrop serves the new
+	// payload, never the old one, and does not reenter OnDrag synchronously.
+	events = events[:0]
+	large := strings.Repeat("Z", 4096)
+	if err := stream.DragAddItem("text/plain", []byte(large)); err != nil {
+		t.Fatalf("DragAddItem(large): %v", err)
+	}
+	if err := stream.DragAddItem("text/uri-list", []byte("file:///tmp/b")); err != nil {
+		t.Fatalf("DragAddItem(uri): %v", err)
+	}
+	if err := stream.DragDrop(DragMove{}); err != nil {
+		t.Fatalf("second DragDrop: %v", err)
+	}
+	if len(events) != 0 {
+		t.Errorf("DragDrop fired synchronous callbacks %v, want none", events)
+	}
+	_ = replyString(t, stream)
+
+	// Two requests in one feed both resolve from the active drop, including a
+	// payload larger than the 1024-byte stack buffer (chunked across OSC 72
+	// frames by the protocol).
+	feed(t, stream, "\x1b]72;t=r:x=1\x1b\\\x1b]72;t=r:x=2\x1b\\")
+	got := replyString(t, stream)
+	var b64 strings.Builder
+	for _, frame := range strings.Split(got, "\x1b\\") {
+		if !strings.HasPrefix(frame, "\x1b]72;t=r:x=1") {
+			continue
+		}
+		if _, payload, ok := strings.Cut(frame[len("\x1b]72;"):], ";"); ok {
+			b64.WriteString(payload)
+		}
+	}
+	decoded, err := base64.StdEncoding.DecodeString(b64.String())
+	if err != nil {
+		t.Fatalf("decode chunked large payload: %v", err)
+	}
+	if string(decoded) != large {
+		t.Errorf("decoded large payload len=%d, want %d", len(decoded), len(large))
+	}
+	if !strings.Contains(got, base64.StdEncoding.EncodeToString([]byte("file:///tmp/b"))) {
+		t.Errorf("second item missing from reply")
+	}
+	if strings.Contains(got, base64.StdEncoding.EncodeToString([]byte("first"))) {
+		t.Errorf("stale first drop leaked into reply")
+	}
+
+	// A sibling stream on the same terminal never serves stale bytes from
+	// another stream's drop.
+	sibling, err := term.NewStream(0)
+	if err != nil {
+		t.Fatalf("NewStream(sibling): %v", err)
+	}
+	defer sibling.Close()
+	feed(t, sibling, "\x1b]72;t=r:x=1\x1b\\")
+	if sgot := replyString(t, sibling); !strings.Contains(sgot, "ENOENT") {
+		t.Errorf("sibling stream reply = %q, want ENOENT", sgot)
+	}
+
+	// Moving a new drag over the terminal clears the unconcluded drop's data.
+	if err := stream.DragMove(DragMove{Operations: DragOperations{Copy: true}}, "text/plain"); err != nil {
+		t.Fatalf("DragMove: %v", err)
+	}
+	_ = replyString(t, stream)
+	feed(t, stream, "\x1b]72;t=r:x=1\x1b\\")
+	if dgot := replyString(t, stream); !strings.Contains(dgot, "EPERM") {
+		t.Errorf("data request after DragMove discard = %q, want EPERM", dgot)
+	}
+
+	// ClearDrag stops further drag callbacks while keeping the protocol running.
+	events = events[:0]
+	stream.ClearDrag()
+	feed(t, stream, "\x1b]72;t=A\x1b\\")
+	if len(events) != 0 {
+		t.Errorf("events after ClearDrag = %v, want none", events)
+	}
+}

@@ -79,8 +79,6 @@ func (tab *terminal) start() (err error) {
 		return err
 	}
 	tab.vt, tab.stream = tab.core.Terminal(), tab.core.Stream()
-	// OSC 72 registrations tell the host which dropped file types to offer.
-	tab.stream.OnDrag(tab.onDrag)
 	if tab.state, err = gostty.NewRenderState(); err != nil {
 		return err
 	}
@@ -120,6 +118,7 @@ func (tab *terminal) streamConfig() gostty.StreamConfig {
 		ColorScheme:     &scheme,
 		ClipboardWrite:  tab.writeClipboard,
 		ClipboardRead:   tab.readClipboard,
+		Drag:            tab.onDrag,
 	}
 }
 
@@ -382,19 +381,9 @@ func (tab *terminal) applyPalette() error {
 		}
 	}
 	tab.vt.ResetPalette()
-	// A cell keeps the palette index it was written with and the colour is
-	// resolved as the state is read, but nothing on screen changed, so an
-	// existing render state would report every row clean and hand back the
-	// colours it resolved last time. A fresh one resolves them again.
-	if tab.state == nil {
-		return nil
-	}
-	state, err := gostty.NewRenderState()
-	if err != nil {
-		return err
-	}
-	_ = tab.state.Close()
-	tab.state = state
+	// Palette mutations mark the terminal's palette dirty flag so the next
+	// RenderState.Update on this tab's state re-resolves every row (additional
+	// render states on the same terminal would call Invalidate).
 	tab.frame.redraw.markAll()
 	return nil
 }

@@ -20,32 +20,14 @@ func TestClipboardWrite(t *testing.T) {
 	var got []capture
 
 	stream.OnClipboardWriteRequest(func(req *ClipboardRequest) {
-		loc, err := req.Location()
-		if err != nil {
-			t.Errorf("Location: %v", err)
-			return
-		}
-		n, err := req.ContentCount()
-		if err != nil {
-			t.Errorf("ContentCount: %v", err)
-			return
-		}
+		loc := req.Location()
+		n := req.ContentCount()
 		for i := uint(0); i < n; i++ {
-			mime, err := req.ContentMime(i)
-			if err != nil {
-				t.Errorf("ContentMime: %v", err)
-				return
-			}
-			data, err := req.ContentData(i)
-			if err != nil {
-				t.Errorf("ContentData: %v", err)
-				return
-			}
+			mime := req.ContentMime(i)
+			data := req.ContentData(i)
 			got = append(got, capture{loc, mime, string(data)})
 		}
-		if err := req.Allow(false); err != nil {
-			t.Errorf("Allow: %v", err)
-		}
+		req.Allow(false)
 	})
 
 	payload := base64.StdEncoding.EncodeToString([]byte("copied text"))
@@ -72,12 +54,10 @@ func TestClipboardRead(t *testing.T) {
 	called := 0
 	stream.OnClipboardReadRequest(func(req *ClipboardRequest) {
 		called++
-		if n, err := req.MimeCount(); err != nil || n == 0 {
-			t.Errorf("MimeCount() = %d, %v; want at least one", n, err)
+		if n := req.MimeCount(); n == 0 {
+			t.Errorf("MimeCount() = %d; want at least one", n)
 		}
-		if err := req.ReplyText("from go", false); err != nil {
-			t.Errorf("ReplyText: %v", err)
-		}
+		req.ReplyText("from go", false)
 	})
 
 	// The terminal answers a read by writing to the pty, which a readonly
@@ -113,9 +93,7 @@ func TestClipboardDenied(t *testing.T) {
 	}
 
 	stream.OnClipboardWriteRequest(func(req *ClipboardRequest) {
-		if err := req.Deny(ClipboardDenialUnsupported); err != nil {
-			t.Errorf("Deny: %v", err)
-		}
+		req.Deny(ClipboardDenialUnsupported)
 	})
 	feed(t, stream, "\x1b]52;c;"+payload+"\x07")
 }
@@ -128,20 +106,45 @@ func TestClipboardRequestAfterCallback(t *testing.T) {
 	var kept *ClipboardRequest
 	stream.OnClipboardWriteRequest(func(req *ClipboardRequest) {
 		kept = req
-		_ = req.Allow(false)
+		req.Allow(false)
 	})
 	feed(t, stream, "\x1b]52;c;"+base64.StdEncoding.EncodeToString([]byte("x"))+"\x07")
 	if kept == nil {
 		t.Fatal("callback did not run")
 	}
-	if n, err := kept.ContentCount(); err != nil || n != 0 {
-		t.Errorf("ContentCount() after the callback = %d, %v; want 0, nil", n, err)
+	if n := kept.ContentCount(); n != 0 {
+		t.Errorf("ContentCount() after the callback = %d; want 0", n)
 	}
-	if name, err := kept.Name(); err != nil || len(name) != 0 {
-		t.Errorf("Name() after the callback = %q, %v; want empty, nil", name, err)
+	if name := kept.Name(); len(name) != 0 {
+		t.Errorf("Name() after the callback = %q; want empty", name)
 	}
-	if err := kept.Allow(false); err != nil {
-		t.Errorf("Allow() with nothing pending: %v", err)
+	kept.Allow(false)
+}
+
+func TestClipboardClearHandlers(t *testing.T) {
+	_, stream := newStreamPair(t, 20, 3)
+
+	reads, writes := 0, 0
+	stream.OnClipboardReadRequest(func(req *ClipboardRequest) {
+		reads++
+		req.ReplyText("hello", false)
+	})
+	stream.OnClipboardWriteRequest(func(req *ClipboardRequest) {
+		writes++
+		req.Allow(false)
+	})
+
+	payload := base64.StdEncoding.EncodeToString([]byte("data"))
+	feed(t, stream, "\x1b]52;c;?\x07\x1b]52;c;"+payload+"\x07")
+	if reads != 1 || writes != 1 {
+		t.Fatalf("before clear: reads=%d writes=%d, want 1, 1", reads, writes)
+	}
+
+	stream.ClearClipboardReadRequest()
+	stream.ClearClipboardWriteRequest()
+	feed(t, stream, "\x1b]52;c;?\x07\x1b]52;c;"+payload+"\x07")
+	if reads != 1 || writes != 1 {
+		t.Errorf("after clear: reads=%d writes=%d, want 1, 1", reads, writes)
 	}
 }
 

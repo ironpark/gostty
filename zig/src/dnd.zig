@@ -22,6 +22,31 @@ const Terminal = common.Terminal;
 const Stream = stream_mod.Stream;
 const dnd = vt.kitty.dnd;
 
+/// One staged or dropped representation held on the stream so data requests
+/// (`t=r`) from the program can be served lazily after `dragDrop`.
+pub const DragItem = struct {
+    mime: []const u8,
+    data: []const u8,
+};
+
+/// Cap on the representations staged for one drop or offered on one move.
+const max_items = 16;
+
+/// ghostty's protocol-independent drop event. Not named by `lib_vt.zig`, so it
+/// is recovered from the effect's own signature.
+const DropEvent = @typeInfo(@typeInfo(@typeInfo(
+    @FieldType(vt.TerminalStream.Handler.Effects, "drop"),
+).optional.child).pointer.child).@"fn".param_types[1].?;
+
+comptime {
+    // Fail loudly at compile time if upstream adds or renames a DropEvent tag.
+    std.debug.assert(@typeInfo(DropEvent).@"union".field_names.len == 4);
+    std.debug.assert(@hasField(DropEvent, "registration"));
+    std.debug.assert(@hasField(DropEvent, "acceptance"));
+    std.debug.assert(@hasField(DropEvent, "data_request"));
+    std.debug.assert(@hasField(DropEvent, "concluded"));
+}
+
 /// What changed on the program's side of a drag.
 ///
 /// Delivered to the handler `onDrag` installs, with the payload as arguments
@@ -73,7 +98,7 @@ pub const DragMove = extern struct {
     /// reply picks one of these and no other.
     operations: DragOperations = .{},
 
-    fn toGhostty(self: DragMove) dnd.State.MoveEvent {
+    fn toGhostty(self: DragMove) dnd.MoveEvent {
         return .{
             .cell_x = self.cell_x,
             .cell_y = self.cell_y,
@@ -111,29 +136,101 @@ pub const DragFn = *const fn (
     userdata: usize,
 ) callconv(.c) void;
 
-fn toEvent(event: dnd.Event) DragEvent {
-    return common.mirror(DragEvent, event);
-}
-
 fn toOperation(op: dnd.Operation) DragOperation {
     return common.mirror(DragOperation, op);
 }
 
-/// The effect ghostty calls. The payload is read here, while the event being
-/// reported is the current one, and handed over as arguments.
-pub fn onDragEffect(handler: *vt.TerminalStream.Handler, event: dnd.Event) void {
+/// The effect ghostty calls. Data requests are answered immediately from the
+/// representations held for the active drop; lifecycle events are forwarded to
+/// the embedder's callback with their payload captured at the moment they fire.
+pub fn onDragEffect(handler: *vt.TerminalStream.Handler, event: DropEvent) void {
     const self = stream_mod.streamFromHandler(handler);
+    switch (event) {
+        .data_request => |req| {
+            if (handler.terminal.kitty_dnd) |state| {
+                serveDataRequest(self, state, req);
+            }
+            return;
+        },
+        .concluded => clearDroppedItems(self),
+        .registration => |reg| if (!reg.accepting) clearDroppedItems(self),
+        .acceptance => {},
+    }
+
     const callback = self.on_drag orelse return;
+    emitDragNotice(self, handler.terminal.kitty_dnd, switch (event) {
+        .registration => .registration,
+        .acceptance => .acceptance,
+        .concluded => |op| switch (op) {
+            .none => .concluded_none,
+            .copy => .concluded_copy,
+            .move => .concluded_move,
+        },
+        .data_request => unreachable,
+    }, callback);
+}
+
+fn emitDragNotice(self: *Stream, state_opt: ?*dnd.State, event: DragEvent, callback: DragFn) void {
     var mimes: []const u8 = "";
-    var notice: DragNotice = .{ .event = toEvent(event) };
-    if (handler.terminal.kitty_dnd) |state| {
+    var notice: DragNotice = .{ .event = event };
+    if (state_opt) |state| {
         mimes = state.drop.registered_mimes.items;
-        if (state.clientAccepted()) |op| {
+        if (state.drop.clientAccepted()) |op| {
             notice.accepted = toOperation(op);
             notice.answered = true;
         }
     }
     callback(notice, mimes.ptr, mimes.len, self.drag_userdata);
+}
+
+fn serveDataRequest(
+    self: *Stream,
+    state: *dnd.State,
+    first: @FieldType(DropEvent, "data_request"),
+) void {
+    // Write directly into `self.replies` to avoid an intermediate buffer copy.
+    var aw: std.Io.Writer.Allocating = .fromArrayList(self.gpa, &self.replies);
+    defer self.replies = aw.toArrayList();
+
+    const offered_matches = if (state.drop.offered) |o|
+        self.dropped_offered_ptr == o.payload.ptr
+    else
+        false;
+
+    var current: ?dnd.DataRequest = .{
+        .id = first.id,
+        .mime_index = first.mime_index,
+        .mime = first.mime,
+    };
+    while (current) |req| {
+        // Checkpoint before each response so an allocation failure never
+        // leaves a truncated OSC 72 sequence in `self.replies`.
+        const mark = aw.writer.end;
+        if (offered_matches and req.mime_index < self.dropped_items.items.len) {
+            const data = self.dropped_items.items[req.mime_index].data;
+            state.drop.respondData(&aw.writer, req.id, data) catch {
+                aw.writer.end = mark;
+                current = state.drop.respondError(&aw.writer, req.id, .ENOMEM) catch blk: {
+                    aw.writer.end = mark;
+                    break :blk null;
+                };
+                continue;
+            };
+            current = state.drop.respondEnd(&aw.writer, req.id) catch {
+                aw.writer.end = mark;
+                current = state.drop.respondError(&aw.writer, req.id, .ENOMEM) catch blk: {
+                    aw.writer.end = mark;
+                    break :blk null;
+                };
+                continue;
+            };
+        } else {
+            current = state.drop.respondError(&aw.writer, req.id, .ENOENT) catch {
+                aw.writer.end = mark;
+                break;
+            };
+        }
+    }
 }
 
 /// Handle drag and drop events from the running program. Without a handler
@@ -142,6 +239,13 @@ pub fn onDragEffect(handler: *vt.TerminalStream.Handler, event: dnd.Event) void 
 pub fn onDrag(self: *Stream, callback: DragFn, userdata: usize) void {
     self.on_drag = callback;
     self.drag_userdata = userdata;
+}
+
+/// Remove any registered drag and drop handler. The Go callback handle slot is
+/// released on the next registration or when the stream closes.
+pub fn clearDrag(self: *Stream) void {
+    self.on_drag = null;
+    self.drag_userdata = 0;
 }
 
 /// Whether a program is currently registered to accept drops.
@@ -167,7 +271,7 @@ pub fn dragRegisteredMimes(self: *Stream) []const u8 {
 /// no answer: an embedder that has no answer yet should show its own default.
 pub fn dragClientAccepted(self: *Stream) ?DragOperation {
     const state = terminalOf(self).kitty_dnd orelse return null;
-    return toOperation(state.clientAccepted() orelse return null);
+    return toOperation(state.drop.clientAccepted() orelse return null);
 }
 
 /// Tell the program a native drag is over the terminal, offering `mimes`
@@ -179,10 +283,16 @@ pub fn dragClientAccepted(self: *Stream) ?DragOperation {
 pub fn dragMove(self: *Stream, ev: DragMove, mimes: []const u8) !void {
     const state = terminalOf(self).kitty_dnd orelse return;
     var list = mimeList(mimes);
-    var buf: [1024]u8 = undefined;
-    var writer: std.Io.Writer = .fixed(&buf);
-    try state.dragMove(self.gpa, &writer, ev.toGhostty(), list.slice());
-    try appendReply(self, writer.buffered());
+    var stack_buf: [1024]u8 = undefined;
+    var stack: std.heap.BufferFirstAllocator = .init(&stack_buf, self.gpa);
+    var aw: std.Io.Writer.Allocating = .init(stack.allocator());
+    defer aw.deinit();
+    const discarded = state.drop.dragMove(terminalOf(self).gpa(), &aw.writer, ev.toGhostty(), list.slice()) catch |err| {
+        clearDroppedItems(self);
+        return err;
+    };
+    if (discarded) clearDroppedItems(self);
+    try appendReply(self, aw.written());
 }
 
 /// Tell the program the drag left without dropping. A no-op after a drop:
@@ -192,7 +302,7 @@ pub fn dragLeave(self: *Stream) !void {
     const state = terminalOf(self).kitty_dnd orelse return;
     var buf: [256]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buf);
-    try state.dragLeave(self.gpa, &writer);
+    try state.drop.dragLeave(terminalOf(self).gpa(), &writer);
     try appendReply(self, writer.buffered());
 }
 
@@ -201,9 +311,10 @@ pub fn dragLeave(self: *Stream) !void {
 /// Staged rather than passed to `dragDrop` because a drop is a list of
 /// (type, bytes) pairs and a slice of slices has no C representation. Call it
 /// once per representation, in the order `dragMove` offered them, then
-/// `dragDrop`. The bytes are copied.
+/// `dragDrop` on the stream that is fed the program's output. The bytes are
+/// copied.
 pub fn dragAddItem(self: *Stream, mime: []const u8, data: []const u8) !void {
-    if (self.drag_items.items.len >= dnd.State.max_items) return error.NoSpaceLeft;
+    if (self.drag_items.items.len >= max_items) return error.NoSpaceLeft;
     const gpa = self.gpa;
     const mime_copy = try gpa.dupe(u8, mime);
     errdefer gpa.free(mime_copy);
@@ -214,33 +325,60 @@ pub fn dragAddItem(self: *Stream, mime: []const u8, data: []const u8) !void {
 
 /// Drop the staged representations onto the program.
 ///
-/// The terminal copies and holds them until the program has read what it
-/// wants and concluded, which arrives as a `concluded_*` event. The staging
-/// list is emptied either way, so a failed drop does not leak into the next.
+/// Call this on the stream that is fed the program's output: that stream holds
+/// the staged bytes until the program reads them and concludes, or until a new
+/// drag replaces the drop. The staging list is emptied either way, so a failed
+/// drop does not leak into the next.
 pub fn dragDrop(self: *Stream, ev: DragMove) !void {
     defer dragClearItems(self);
     const state = terminalOf(self).kitty_dnd orelse return;
-    var buf: [1024]u8 = undefined;
-    var writer: std.Io.Writer = .fixed(&buf);
-    try state.dragDrop(self.gpa, &writer, ev.toGhostty(), self.drag_items.items);
-    try appendReply(self, writer.buffered());
+    var mimes_buf: [max_items][]const u8 = undefined;
+    const n = @min(self.drag_items.items.len, max_items);
+    for (self.drag_items.items[0..n], 0..) |item, i| {
+        mimes_buf[i] = item.mime;
+    }
+    var stack_buf: [1024]u8 = undefined;
+    var stack: std.heap.BufferFirstAllocator = .init(&stack_buf, self.gpa);
+    var aw: std.Io.Writer.Allocating = .init(stack.allocator());
+    defer aw.deinit();
+    // Ghostty resets any previous drop before allocating the new MIME list, so
+    // clear our held items on error too rather than leaving stale data behind.
+    _ = state.drop.dragDrop(terminalOf(self).gpa(), &aw.writer, ev.toGhostty(), mimes_buf[0..n]) catch |err| {
+        clearDroppedItems(self);
+        return err;
+    };
+    // Commit the new drop's items immediately so they always match
+    // `state.drop.offered`, even if appending the reply fails with OOM.
+    clearDroppedItems(self);
+    std.mem.swap(std.ArrayList(DragItem), &self.dropped_items, &self.drag_items);
+    self.dropped_offered_ptr = if (state.drop.offered) |o| o.payload.ptr else null;
+    try appendReply(self, aw.written());
 }
 
 /// Drop the staged representations without sending anything. For a drag the
 /// window system cancelled after the embedder had already staged it.
 pub fn dragClearItems(self: *Stream) void {
-    const gpa = self.gpa;
-    for (self.drag_items.items) |item| {
+    freeItemList(self.gpa, &self.drag_items);
+}
+
+/// Free representations held for a drop that has ended or been replaced.
+pub fn clearDroppedItems(self: *Stream) void {
+    freeItemList(self.gpa, &self.dropped_items);
+    self.dropped_offered_ptr = null;
+}
+
+fn freeItemList(gpa: std.mem.Allocator, list: *std.ArrayList(DragItem)) void {
+    for (list.items) |item| {
         gpa.free(item.mime);
         gpa.free(item.data);
     }
-    self.drag_items.clearRetainingCapacity();
+    list.clearRetainingCapacity();
 }
 
 /// Split a space-separated MIME list into the slice ghostty wants. Bounded by
-/// the protocol's own item cap, so it needs no allocation.
+/// `max_items`, so it needs no allocation.
 const MimeList = struct {
-    buf: [dnd.State.max_items][]const u8 = undefined,
+    buf: [max_items][]const u8 = undefined,
     len: usize = 0,
 
     fn slice(self: *MimeList) []const []const u8 {

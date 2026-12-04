@@ -74,12 +74,10 @@ const snapshot_decoder_group = SnapshotDecoder.members(p.functions(api, .{
 const render_state_group = RenderState.members(p.functions(api, .{
     api.func("newRenderState", .{ .role = .{ .constructor = .{ .type = RenderState.typeRef() } } }),
     RenderState.func("deinit", .{ .role = .{ .destructor = RenderState.typeRef() } }),
-    // ghostty's `update` wraps `beginUpdate`/`endUpdate`; the terminal
-    // argument is named here because the reflector reads the wrapper's name
-    // from the wrong side of that call.
-    RenderState.func("update", .{
-        .params = &.{.{ .index = 2, .go_name = "t" }},
-        .covers = &.{ RenderState.ref("beginUpdate"), RenderState.ref("endUpdate") },
+    // Wraps ghostty's `update` (`beginUpdate`/`endUpdate`) so dynamic default
+    // foreground/background changes (OSC 10/11) also raise `dirty` to `.full`.
+    api.func("renderUpdate", .{
+        .covers = &.{ RenderState.ref("update"), RenderState.ref("beginUpdate"), RenderState.ref("endUpdate") },
     }),
     RenderState.func("clean", .{}),
     "renderCursor",
@@ -89,6 +87,7 @@ const render_state_group = RenderState.members(p.functions(api, .{
     // Partial redraw: which rows changed, one row's cells, and marking them
     // drawn.
     "renderDirty",
+    "renderInvalidate",
     api.func("renderDirtyRows", .{ .params = &.{p.out(1)} }),
     api.func("renderRowCells", .{ .params = &.{p.out(2)} }),
     api.func("renderGraphemes", .{ .params = &.{p.outCodepoints(3)} }),

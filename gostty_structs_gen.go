@@ -883,8 +883,6 @@ type RenderCell struct {
 	// Bg: Background, resolved the same way as `fg`.
 	Bg RGB
 	// Flags: Style bits for this cell -- bold, underline, selection and the rest.
-	// Carried as the backing integer in array positions; read a named field
-	// off it with `CellFlagsFromBacking`.
 	Flags CellFlags
 }
 

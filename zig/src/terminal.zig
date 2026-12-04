@@ -43,19 +43,19 @@ pub const TabClear = vt.TabClear;
 pub fn resizeCells(
     self: *Terminal,
     gpa: Allocator,
-    width: u16,
-    height: u16,
+    cols: u16,
+    rows: u16,
     cell_width: u32,
     cell_height: u32,
 ) !void {
-    try self.resize(gpa, cellResize(width, height, cell_width, cell_height));
+    try self.resize(gpa, cellResize(cols, rows, cell_width, cell_height));
 }
 
 /// The resize `resizeCells` and `Stream.resizeCells` both make.
-pub fn cellResize(width: u16, height: u16, cell_width: u32, cell_height: u32) Terminal.Resize {
+pub fn cellResize(cols: u16, rows: u16, cell_width: u32, cell_height: u32) Terminal.Resize {
     return .{
-        .cols = width,
-        .rows = height,
+        .cols = cols,
+        .rows = rows,
         .cell_size_px = .{ .width = cell_width, .height = cell_height },
     };
 }
@@ -326,11 +326,13 @@ pub fn paletteColors(self: *const Terminal, dst: []RGB) usize {
 /// overrides it and again after OSC 111 resets it.
 pub fn setDefaultBackgroundColor(self: *Terminal, rgb: RGB) void {
     self.colors.background.default = unpackColor(rgb);
+    self.flags.dirty.palette = true;
 }
 
 /// Set the configured default foreground. See `setDefaultBackgroundColor`.
 pub fn setDefaultForegroundColor(self: *Terminal, rgb: RGB) void {
     self.colors.foreground.default = unpackColor(rgb);
+    self.flags.dirty.palette = true;
 }
 
 /// Set the configured default cursor color. See `setDefaultBackgroundColor`.

@@ -148,10 +148,13 @@ pub const KittyPlacement = extern struct {
     _pad: u16 = 0,
 };
 
-/// A snapshot of where the images on the active screen are drawn.
+/// A standalone snapshot of where the images on the active screen are drawn.
 ///
-/// Rebuilt by `kittyUpdate` and read out in one crossing, the same way
-/// `RenderState` hands over cells.
+/// Most renderers should prefer `RenderState.ImagePlacements`, which resolves
+/// unicode placeholder runs alongside fixed and relative placements in the same
+/// `Update` pass as the cells. Use `KittyImages` only when inspecting Kitty
+/// placements without a `RenderState`, and never draw both or images appear
+/// twice.
 pub const KittyImages = struct {
     gpa: Allocator,
     items: std.ArrayList(KittyPlacement) = .empty,

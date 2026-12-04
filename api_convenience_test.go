@@ -252,9 +252,7 @@ func TestClipboardMIMEReply(t *testing.T) {
 			t.Error(err)
 		}
 		// A second response to the same request must not emit another reply.
-		if err := req.ReplyText("duplicate", false); err != nil {
-			t.Error(err)
-		}
+		req.ReplyText("duplicate", false)
 	})
 	mimes := base64.StdEncoding.EncodeToString([]byte("text/plain application/octet-stream"))
 	feed(t, s, "\x1b]5522;type=read:id=multi;"+mimes+"\x1b\\")

@@ -137,7 +137,7 @@ func TestDeviceAttributes(t *testing.T) {
 func TestDeviceAttributesClipboardDerived(t *testing.T) {
 	_, stream := newStreamPair(t, 20, 3)
 	stream.OnClipboardReadRequest(func(req *ClipboardRequest) {
-		_ = req.Deny(ClipboardDenialDenied)
+		req.Deny(ClipboardDenialDenied)
 	})
 	feed(t, stream, "\x1b[c")
 	if got, want := replyString(t, stream), "\x1b[?62;22;52c"; got != want {

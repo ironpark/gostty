@@ -346,10 +346,16 @@ pub const Stream = struct {
     da_features: [max_da_features]DaFeature = undefined,
 
     /// Drag and drop, in `dnd.zig`: the handler for what the program does,
-    /// and the representations staged for the next drop.
+    /// the representations staged for the next drop, and the ones held for an
+    /// active drop until the program concludes it.
     on_drag: ?@import("dnd.zig").DragFn = null,
     drag_userdata: usize = 0,
-    drag_items: std.ArrayList(vt.kitty.dnd.Item) = .empty,
+    drag_items: std.ArrayList(@import("dnd.zig").DragItem) = .empty,
+    dropped_items: std.ArrayList(@import("dnd.zig").DragItem) = .empty,
+    /// Identity pointer of `state.drop.offered.payload` when `dropped_items`
+    /// was committed (compared by address only, never dereferenced), so stale
+    /// items from an older drop are never served if another stream replaced it.
+    dropped_offered_ptr: ?[*]const u8 = null,
     /// What `nextEventValue` is materializing. Its payload stays readable until
     /// the following call.
     current: ?Queued = null,
@@ -566,7 +572,7 @@ pub const Stream = struct {
         result.xtversion = onXtversion;
         result.enquiry = onEnquiry;
         result.color_scheme = onColorScheme;
-        result.drag_and_drop = @import("dnd.zig").onDragEffect;
+        result.drop = @import("dnd.zig").onDragEffect;
         return result;
     }
 
@@ -633,6 +639,11 @@ pub const Stream = struct {
         return .fromGhostty(stop);
     }
 
+    /// Whether any queued stream events are waiting to be drained.
+    pub fn hasEvents(self: *Stream) bool {
+        return self.queue_head < self.queue.items.len;
+    }
+
     /// Whether the terminal has answered a query since the last `writeReplies`.
     pub fn hasReplies(self: *Stream) bool {
         return self.replies.items.len > 0;
@@ -665,13 +676,13 @@ pub const Stream = struct {
     /// the new size.
     pub fn resizeCells(
         self: *Stream,
-        width: u16,
-        height: u16,
+        cols: u16,
+        rows: u16,
         cell_width: u32,
         cell_height: u32,
     ) !void {
         try self.inner.handler.resize(
-            @import("terminal.zig").cellResize(width, height, cell_width, cell_height),
+            @import("terminal.zig").cellResize(cols, rows, cell_width, cell_height),
         );
     }
 
@@ -827,8 +838,16 @@ pub const Stream = struct {
         self.write_userdata = userdata;
     }
 
+    /// Remove any registered clipboard-write handler; subsequent writes are
+    /// denied. The Go callback handle slot is released on the next registration
+    /// or when the stream closes.
+    pub fn clearClipboardWriteRequest(self: *Stream) void {
+        self.on_clipboard_write = null;
+        self.write_userdata = 0;
+    }
+
     /// Handle clipboard reads (OSC 52 query, Kitty OSC 5522). Without a
-    /// callback OSC 52 reads are ignored, which is the safe default: answering
+    /// callback OSC 52 reads are denied, which is the safe default: answering
     /// one lets the running program read the user's clipboard.
     pub fn onClipboardReadRequest(
         self: *Stream,
@@ -837,6 +856,14 @@ pub const Stream = struct {
     ) void {
         self.on_clipboard_read = callback;
         self.read_userdata = userdata;
+    }
+
+    /// Remove any registered clipboard-read handler; subsequent reads are
+    /// denied. The Go callback handle slot is released on the next registration
+    /// or when the stream closes.
+    pub fn clearClipboardReadRequest(self: *Stream) void {
+        self.on_clipboard_read = null;
+        self.read_userdata = 0;
     }
 };
 
@@ -877,7 +904,9 @@ pub fn newStream(gpa: Allocator, terminal: *Terminal, continuation_max_bytes: us
 /// Destroys a stream created by `newStream`.
 pub fn freeStream(self: *Stream, gpa: Allocator) void {
     @import("dnd.zig").dragClearItems(self);
+    @import("dnd.zig").clearDroppedItems(self);
     self.drag_items.deinit(gpa);
+    self.dropped_items.deinit(gpa);
     for (self.queue.items[self.queue_head..]) |event| event.deinit(gpa);
     self.queue.deinit(gpa);
     self.replies.deinit(gpa);

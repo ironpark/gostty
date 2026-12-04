@@ -103,14 +103,32 @@ func (f *frame) read(state *gostty.RenderState, term *gostty.Terminal, g grid, t
 	if err := state.Update(term); err != nil {
 		return fmt.Errorf("render update: %w", err)
 	}
-	n := state.CellCount()
-	f.cells = grow(f.cells, int(n))
-	if _, err := state.Cells(f.cells); err != nil {
-		return fmt.Errorf("render cells: %w", err)
-	}
+	rows, cols := int(state.Rows()), int(state.Cols())
+	n := rows * cols
+	resized := len(f.cells) != n
+	f.cells = grow(f.cells, n)
 	f.redraw.resize(g.rows)
-	if err := f.redraw.pull(state); err != nil {
-		return err
+	dirty := state.Dirty()
+	if resized || dirty == gostty.RenderDirtyFull || rows != g.rows {
+		f.redraw.markFull(state)
+		if _, err := state.Cells(f.cells); err != nil {
+			return fmt.Errorf("render cells: %w", err)
+		}
+	} else {
+		if err := f.redraw.pull(state); err != nil {
+			return err
+		}
+		if dirty == gostty.RenderDirtyPartial {
+			for y := range rows {
+				if !f.redraw.rewritten(y) {
+					continue
+				}
+				start := y * cols
+				if _, err := state.RowCells(uint16(y), f.cells[start:start+cols]); err != nil {
+					return fmt.Errorf("render row %d: %w", y, err)
+				}
+			}
+		}
 	}
 	colors := f.readColors(state, theme)
 	f.readCursor(state, colors)
@@ -279,6 +297,15 @@ func (r *redrawSet) resize(rows int) {
 		r.rows, r.changed, r.scratch = make([]bool, rows), make([]bool, rows), make([]uint16, rows)
 		r.all, r.changedAll = true, true
 	}
+}
+
+// markFull records a full-grid rewrite without calling DirtyRows, avoiding
+// buffer mismatches when the VT and grid row counts differ.
+func (r *redrawSet) markFull(state *gostty.RenderState) {
+	clear(r.changed)
+	r.changedAll = true
+	r.all = true
+	state.Clean()
 }
 
 // pull takes the render state's dirty rows and marks it clean, so the next

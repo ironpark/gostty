@@ -113,7 +113,10 @@ type nativeBindings struct {
 	addrKeyShouldBeRemappable                    uintptr
 	addrKeyW3C                                   uintptr
 	addrEncodeKey                                uintptr
+	addrEncodeKeyInto                            uintptr
 	addrEncodeMouse                              uintptr
+	addrEncodeMouseInto                          uintptr
+	addrEncodeFocusInto                          uintptr
 	addrKeyKeyFromAscii                          uintptr
 	addrKeyKeyFromW3C                            uintptr
 	addrInputEncodeFocus                         uintptr
@@ -305,6 +308,7 @@ type nativeBindings struct {
 	addrStreamColorSchemeChanged                 uintptr
 	addrStreamClearColorScheme                   uintptr
 	addrStreamOnDrag                             uintptr
+	addrStreamClearDrag                          uintptr
 	addrStreamDragActive                         uintptr
 	addrStreamDragRegisteredMimes                uintptr
 	addrStreamDragClientAccepted                 uintptr
@@ -314,8 +318,11 @@ type nativeBindings struct {
 	addrStreamDragDrop                           uintptr
 	addrStreamDragClearItems                     uintptr
 	addrStreamOnClipboardWriteRequest            uintptr
+	addrStreamClearClipboardWriteRequest         uintptr
 	addrStreamOnClipboardReadRequest             uintptr
+	addrStreamClearClipboardReadRequest          uintptr
 	addrStreamWriteContinuation                  uintptr
+	addrStreamHasEvents                          uintptr
 	addrStreamHasReplies                         uintptr
 	addrStreamWriteSnapshot                      uintptr
 	addrStreamWriteReplies                       uintptr
@@ -361,6 +368,7 @@ type nativeBindings struct {
 	addrRenderStateCellCount                     uintptr
 	addrRenderStateCells                         uintptr
 	addrRenderStateDirty                         uintptr
+	addrRenderStateInvalidate                    uintptr
 	addrRenderStateDirtyRows                     uintptr
 	addrRenderStateRowCells                      uintptr
 	addrRenderStateGraphemes                     uintptr
@@ -1059,9 +1067,21 @@ func loadCandidate(path string) error {
 	if err != nil {
 		return fail("zg_encode_key_purego_v2", err)
 	}
+	addrEncodeKeyInto, err := resolveSymbol(handle, "zg_encode_key_into")
+	if err != nil {
+		return fail("zg_encode_key_into", err)
+	}
 	addrEncodeMouse, err := resolveSymbol(handle, "zg_encode_mouse_purego_v2")
 	if err != nil {
 		return fail("zg_encode_mouse_purego_v2", err)
+	}
+	addrEncodeMouseInto, err := resolveSymbol(handle, "zg_encode_mouse_into")
+	if err != nil {
+		return fail("zg_encode_mouse_into", err)
+	}
+	addrEncodeFocusInto, err := resolveSymbol(handle, "zg_encode_focus_into")
+	if err != nil {
+		return fail("zg_encode_focus_into", err)
 	}
 	addrKeyKeyFromAscii, err := resolveSymbol(handle, "zg_key_from_ascii")
 	if err != nil {
@@ -1827,6 +1847,10 @@ func loadCandidate(path string) error {
 	if err != nil {
 		return fail("zg_stream_on_drag_purego_v2", err)
 	}
+	addrStreamClearDrag, err := resolveSymbol(handle, "zg_stream_clear_drag")
+	if err != nil {
+		return fail("zg_stream_clear_drag", err)
+	}
 	addrStreamDragActive, err := resolveSymbol(handle, "zg_stream_drag_active")
 	if err != nil {
 		return fail("zg_stream_drag_active", err)
@@ -1863,13 +1887,25 @@ func loadCandidate(path string) error {
 	if err != nil {
 		return fail("zg_stream_on_clipboard_write_request_purego_v2", err)
 	}
+	addrStreamClearClipboardWriteRequest, err := resolveSymbol(handle, "zg_stream_clear_clipboard_write_request")
+	if err != nil {
+		return fail("zg_stream_clear_clipboard_write_request", err)
+	}
 	addrStreamOnClipboardReadRequest, err := resolveSymbol(handle, "zg_stream_on_clipboard_read_request_purego_v2")
 	if err != nil {
 		return fail("zg_stream_on_clipboard_read_request_purego_v2", err)
 	}
+	addrStreamClearClipboardReadRequest, err := resolveSymbol(handle, "zg_stream_clear_clipboard_read_request")
+	if err != nil {
+		return fail("zg_stream_clear_clipboard_read_request", err)
+	}
 	addrStreamWriteContinuation, err := resolveSymbol(handle, "zg_stream_write_continuation_purego_v2")
 	if err != nil {
 		return fail("zg_stream_write_continuation_purego_v2", err)
+	}
+	addrStreamHasEvents, err := resolveSymbol(handle, "zg_stream_has_events")
+	if err != nil {
+		return fail("zg_stream_has_events", err)
 	}
 	addrStreamHasReplies, err := resolveSymbol(handle, "zg_stream_has_replies")
 	if err != nil {
@@ -2051,6 +2087,10 @@ func loadCandidate(path string) error {
 	if err != nil {
 		return fail("zg_render_state_dirty", err)
 	}
+	addrRenderStateInvalidate, err := resolveSymbol(handle, "zg_render_state_invalidate")
+	if err != nil {
+		return fail("zg_render_state_invalidate", err)
+	}
 	addrRenderStateDirtyRows, err := resolveSymbol(handle, "zg_render_state_dirty_rows")
 	if err != nil {
 		return fail("zg_render_state_dirty_rows", err)
@@ -2184,7 +2224,10 @@ func loadCandidate(path string) error {
 	next.addrKeyShouldBeRemappable = addrKeyShouldBeRemappable
 	next.addrKeyW3C = addrKeyW3C
 	next.addrEncodeKey = addrEncodeKey
+	next.addrEncodeKeyInto = addrEncodeKeyInto
 	next.addrEncodeMouse = addrEncodeMouse
+	next.addrEncodeMouseInto = addrEncodeMouseInto
+	next.addrEncodeFocusInto = addrEncodeFocusInto
 	next.addrKeyKeyFromAscii = addrKeyKeyFromAscii
 	next.addrKeyKeyFromW3C = addrKeyKeyFromW3C
 	next.addrInputEncodeFocus = addrInputEncodeFocus
@@ -2376,6 +2419,7 @@ func loadCandidate(path string) error {
 	next.addrStreamColorSchemeChanged = addrStreamColorSchemeChanged
 	next.addrStreamClearColorScheme = addrStreamClearColorScheme
 	next.addrStreamOnDrag = addrStreamOnDrag
+	next.addrStreamClearDrag = addrStreamClearDrag
 	next.addrStreamDragActive = addrStreamDragActive
 	next.addrStreamDragRegisteredMimes = addrStreamDragRegisteredMimes
 	next.addrStreamDragClientAccepted = addrStreamDragClientAccepted
@@ -2385,8 +2429,11 @@ func loadCandidate(path string) error {
 	next.addrStreamDragDrop = addrStreamDragDrop
 	next.addrStreamDragClearItems = addrStreamDragClearItems
 	next.addrStreamOnClipboardWriteRequest = addrStreamOnClipboardWriteRequest
+	next.addrStreamClearClipboardWriteRequest = addrStreamClearClipboardWriteRequest
 	next.addrStreamOnClipboardReadRequest = addrStreamOnClipboardReadRequest
+	next.addrStreamClearClipboardReadRequest = addrStreamClearClipboardReadRequest
 	next.addrStreamWriteContinuation = addrStreamWriteContinuation
+	next.addrStreamHasEvents = addrStreamHasEvents
 	next.addrStreamHasReplies = addrStreamHasReplies
 	next.addrStreamWriteSnapshot = addrStreamWriteSnapshot
 	next.addrStreamWriteReplies = addrStreamWriteReplies
@@ -2432,6 +2479,7 @@ func loadCandidate(path string) error {
 	next.addrRenderStateCellCount = addrRenderStateCellCount
 	next.addrRenderStateCells = addrRenderStateCells
 	next.addrRenderStateDirty = addrRenderStateDirty
+	next.addrRenderStateInvalidate = addrRenderStateInvalidate
 	next.addrRenderStateDirtyRows = addrRenderStateDirtyRows
 	next.addrRenderStateRowCells = addrRenderStateRowCells
 	next.addrRenderStateGraphemes = addrRenderStateGraphemes
@@ -3604,6 +3652,29 @@ func (b *nativeBindings) fnEncodeKey(p0 uintptr, p1 uintptr, p2 unsafe.Pointer, 
 	return int32(r)
 }
 
+// fnEncodeKeyInto calls zg_encode_key_into through purego.SyscallN.
+func (b *nativeBindings) fnEncodeKeyInto(p0 unsafe.Pointer, p1 uintptr, p2 unsafe.Pointer, p3 unsafe.Pointer, p4 unsafe.Pointer, p5 uintptr, p6 *uintptr) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	f.args[1] = uintptr(p1)
+	zigoEscape(p2)
+	f.args[2] = uintptr(p2)
+	s3 := (*KeyEventData)(unsafe.Pointer(&f.out[0]))
+	*s3 = *(*KeyEventData)(p3)
+	f.args[3] = uintptr(unsafe.Pointer(s3))
+	zigoEscape(p4)
+	f.args[4] = uintptr(p4)
+	f.args[5] = uintptr(p5)
+	s6 := (*uintptr)(unsafe.Pointer(&f.out[2]))
+	*s6 = *p6
+	f.args[6] = uintptr(unsafe.Pointer(s6))
+	r, _, _ := purego.SyscallN(b.addrEncodeKeyInto, f.args[:7]...)
+	*p6 = *s6
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
 // fnEncodeMouse calls zg_encode_mouse_purego_v2 through purego.SyscallN.
 func (b *nativeBindings) fnEncodeMouse(p0 uintptr, p1 uintptr, p2 unsafe.Pointer, p3 unsafe.Pointer, p4 unsafe.Pointer, p5 uint8) int32 {
 	f := zigoCallFrames.Get().(*zigoCallFrame)
@@ -3619,6 +3690,46 @@ func (b *nativeBindings) fnEncodeMouse(p0 uintptr, p1 uintptr, p2 unsafe.Pointer
 	f.args[4] = uintptr(unsafe.Pointer(s4))
 	f.args[5] = uintptr(p5)
 	r, _, _ := purego.SyscallN(b.addrEncodeMouse, f.args[:6]...)
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
+// fnEncodeMouseInto calls zg_encode_mouse_into through purego.SyscallN.
+func (b *nativeBindings) fnEncodeMouseInto(p0 unsafe.Pointer, p1 uintptr, p2 unsafe.Pointer, p3 unsafe.Pointer, p4 unsafe.Pointer, p5 uint8, p6 *uintptr) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	f.args[1] = uintptr(p1)
+	zigoEscape(p2)
+	f.args[2] = uintptr(p2)
+	s3 := (*MouseEventData)(unsafe.Pointer(&f.out[0]))
+	*s3 = *(*MouseEventData)(p3)
+	f.args[3] = uintptr(unsafe.Pointer(s3))
+	s4 := (*RenderSizeData)(unsafe.Pointer(&f.out[3]))
+	*s4 = *(*RenderSizeData)(p4)
+	f.args[4] = uintptr(unsafe.Pointer(s4))
+	f.args[5] = uintptr(p5)
+	s6 := (*uintptr)(unsafe.Pointer(&f.out[7]))
+	*s6 = *p6
+	f.args[6] = uintptr(unsafe.Pointer(s6))
+	r, _, _ := purego.SyscallN(b.addrEncodeMouseInto, f.args[:7]...)
+	*p6 = *s6
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
+// fnEncodeFocusInto calls zg_encode_focus_into through purego.SyscallN.
+func (b *nativeBindings) fnEncodeFocusInto(p0 unsafe.Pointer, p1 uintptr, p2 uint8, p3 *uintptr) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	f.args[1] = uintptr(p1)
+	f.args[2] = uintptr(p2)
+	s3 := (*uintptr)(unsafe.Pointer(&f.out[0]))
+	*s3 = *p3
+	f.args[3] = uintptr(unsafe.Pointer(s3))
+	r, _, _ := purego.SyscallN(b.addrEncodeFocusInto, f.args[:4]...)
+	*p3 = *s3
 	zigoCallFrames.Put(f)
 	return int32(r)
 }
@@ -6233,6 +6344,16 @@ func (b *nativeBindings) fnStreamOnDrag(p0 unsafe.Pointer, p1 uintptr, p2 uintpt
 	return int32(r)
 }
 
+// fnStreamClearDrag calls zg_stream_clear_drag through purego.SyscallN.
+func (b *nativeBindings) fnStreamClearDrag(p0 unsafe.Pointer) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	r, _, _ := purego.SyscallN(b.addrStreamClearDrag, f.args[:1]...)
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
 // fnStreamDragActive calls zg_stream_drag_active through purego.SyscallN.
 func (b *nativeBindings) fnStreamDragActive(p0 unsafe.Pointer, p1 *uint8) int32 {
 	f := zigoCallFrames.Get().(*zigoCallFrame)
@@ -6360,6 +6481,16 @@ func (b *nativeBindings) fnStreamOnClipboardWriteRequest(p0 unsafe.Pointer, p1 u
 	return int32(r)
 }
 
+// fnStreamClearClipboardWriteRequest calls zg_stream_clear_clipboard_write_request through purego.SyscallN.
+func (b *nativeBindings) fnStreamClearClipboardWriteRequest(p0 unsafe.Pointer) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	r, _, _ := purego.SyscallN(b.addrStreamClearClipboardWriteRequest, f.args[:1]...)
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
 // fnStreamOnClipboardReadRequest calls zg_stream_on_clipboard_read_request_purego_v2 through purego.SyscallN.
 func (b *nativeBindings) fnStreamOnClipboardReadRequest(p0 unsafe.Pointer, p1 uintptr, p2 uintptr) int32 {
 	f := zigoCallFrames.Get().(*zigoCallFrame)
@@ -6372,6 +6503,16 @@ func (b *nativeBindings) fnStreamOnClipboardReadRequest(p0 unsafe.Pointer, p1 ui
 	return int32(r)
 }
 
+// fnStreamClearClipboardReadRequest calls zg_stream_clear_clipboard_read_request through purego.SyscallN.
+func (b *nativeBindings) fnStreamClearClipboardReadRequest(p0 unsafe.Pointer) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	r, _, _ := purego.SyscallN(b.addrStreamClearClipboardReadRequest, f.args[:1]...)
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
 // fnStreamWriteContinuation calls zg_stream_write_continuation_purego_v2 through purego.SyscallN.
 func (b *nativeBindings) fnStreamWriteContinuation(p0 unsafe.Pointer, p1 uintptr, p2 uintptr) int32 {
 	f := zigoCallFrames.Get().(*zigoCallFrame)
@@ -6380,6 +6521,20 @@ func (b *nativeBindings) fnStreamWriteContinuation(p0 unsafe.Pointer, p1 uintptr
 	f.args[1] = uintptr(p1)
 	f.args[2] = uintptr(p2)
 	r, _, _ := purego.SyscallN(b.addrStreamWriteContinuation, f.args[:3]...)
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
+// fnStreamHasEvents calls zg_stream_has_events through purego.SyscallN.
+func (b *nativeBindings) fnStreamHasEvents(p0 unsafe.Pointer, p1 *uint8) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	s1 := (*uint8)(unsafe.Pointer(&f.out[0]))
+	*s1 = *p1
+	f.args[1] = uintptr(unsafe.Pointer(s1))
+	r, _, _ := purego.SyscallN(b.addrStreamHasEvents, f.args[:2]...)
+	*p1 = *s1
 	zigoCallFrames.Put(f)
 	return int32(r)
 }
@@ -6996,6 +7151,16 @@ func (b *nativeBindings) fnRenderStateDirty(p0 unsafe.Pointer, p1 *uint8) int32 
 	f.args[1] = uintptr(unsafe.Pointer(s1))
 	r, _, _ := purego.SyscallN(b.addrRenderStateDirty, f.args[:2]...)
 	*p1 = *s1
+	zigoCallFrames.Put(f)
+	return int32(r)
+}
+
+// fnRenderStateInvalidate calls zg_render_state_invalidate through purego.SyscallN.
+func (b *nativeBindings) fnRenderStateInvalidate(p0 unsafe.Pointer) int32 {
+	f := zigoCallFrames.Get().(*zigoCallFrame)
+	zigoEscape(p0)
+	f.args[0] = uintptr(p0)
+	r, _, _ := purego.SyscallN(b.addrRenderStateInvalidate, f.args[:1]...)
 	zigoCallFrames.Put(f)
 	return int32(r)
 }
@@ -7734,10 +7899,47 @@ func EncodeKey(writerCallback, writerHandle uintptr, terminal unsafe.Pointer, ev
 	return code
 }
 
+// EncodeKeyInto calls the generated purego ABI wrapper for zg_encode_key_into.
+func EncodeKeyInto(dst []uint8, terminal unsafe.Pointer, event KeyEventData, utf8 string) (uint, int32) {
+	var dstPtr unsafe.Pointer
+	if len(dst) != 0 {
+		dstPtr = unsafe.Pointer(&dst[0])
+	}
+	var utf8Ptr unsafe.Pointer
+	if len(utf8) != 0 {
+		utf8Ptr = unsafe.Pointer(unsafe.StringData(utf8))
+	}
+	var outResult uintptr
+	code := bindings().fnEncodeKeyInto(dstPtr, uintptr(len(dst)), terminal, unsafe.Pointer(&event), utf8Ptr, uintptr(len(utf8)), &outResult)
+	return uint(outResult), code
+}
+
 // EncodeMouse calls the generated purego ABI wrapper for zg_encode_mouse_purego_v2.
 func EncodeMouse(writerCallback, writerHandle uintptr, terminal unsafe.Pointer, event MouseEventData, size RenderSizeData, anyButtonPressed uint8) int32 {
 	code := bindings().fnEncodeMouse(writerCallback, writerHandle, terminal, unsafe.Pointer(&event), unsafe.Pointer(&size), anyButtonPressed)
 	return code
+}
+
+// EncodeMouseInto calls the generated purego ABI wrapper for zg_encode_mouse_into.
+func EncodeMouseInto(dst []uint8, terminal unsafe.Pointer, event MouseEventData, size RenderSizeData, anyButtonPressed uint8) (uint, int32) {
+	var dstPtr unsafe.Pointer
+	if len(dst) != 0 {
+		dstPtr = unsafe.Pointer(&dst[0])
+	}
+	var outResult uintptr
+	code := bindings().fnEncodeMouseInto(dstPtr, uintptr(len(dst)), terminal, unsafe.Pointer(&event), unsafe.Pointer(&size), anyButtonPressed, &outResult)
+	return uint(outResult), code
+}
+
+// EncodeFocusInto calls the generated purego ABI wrapper for zg_encode_focus_into.
+func EncodeFocusInto(dst []uint8, event uint8) (uint, int32) {
+	var dstPtr unsafe.Pointer
+	if len(dst) != 0 {
+		dstPtr = unsafe.Pointer(&dst[0])
+	}
+	var outResult uintptr
+	code := bindings().fnEncodeFocusInto(dstPtr, uintptr(len(dst)), event, &outResult)
+	return uint(outResult), code
 }
 
 // KeyKeyFromAscii calls the generated purego ABI wrapper for zg_key_from_ascii.
@@ -8249,8 +8451,8 @@ func TerminalResize(self unsafe.Pointer, cols uint16, rows uint16) int32 {
 }
 
 // TerminalResizeCells calls the generated purego ABI wrapper for zg_terminal_resize_cells.
-func TerminalResizeCells(self unsafe.Pointer, width uint16, height uint16, cellWidth uint32, cellHeight uint32) int32 {
-	code := bindings().fnTerminalResizeCells(self, width, height, cellWidth, cellHeight)
+func TerminalResizeCells(self unsafe.Pointer, cols uint16, rows uint16, cellWidth uint32, cellHeight uint32) int32 {
+	code := bindings().fnTerminalResizeCells(self, cols, rows, cellWidth, cellHeight)
 	return code
 }
 
@@ -9140,8 +9342,8 @@ func StreamNextEventValue(self unsafe.Pointer) ([]byte, bool, int32) {
 }
 
 // StreamResizeCells calls the generated purego ABI wrapper for zg_stream_resize_cells.
-func StreamResizeCells(self unsafe.Pointer, width uint16, height uint16, cellWidth uint32, cellHeight uint32) int32 {
-	code := bindings().fnStreamResizeCells(self, width, height, cellWidth, cellHeight)
+func StreamResizeCells(self unsafe.Pointer, cols uint16, rows uint16, cellWidth uint32, cellHeight uint32) int32 {
+	code := bindings().fnStreamResizeCells(self, cols, rows, cellWidth, cellHeight)
 	return code
 }
 
@@ -9190,6 +9392,12 @@ func StreamClearColorScheme(self unsafe.Pointer) int32 {
 // StreamOnDrag calls the generated purego ABI wrapper for zg_stream_on_drag_purego_v2.
 func StreamOnDrag(self unsafe.Pointer, callbackCallback, callbackToken uintptr) int32 {
 	code := bindings().fnStreamOnDrag(self, callbackCallback, callbackToken)
+	return code
+}
+
+// StreamClearDrag calls the generated purego ABI wrapper for zg_stream_clear_drag.
+func StreamClearDrag(self unsafe.Pointer) int32 {
+	code := bindings().fnStreamClearDrag(self)
 	return code
 }
 
@@ -9270,9 +9478,21 @@ func StreamOnClipboardWriteRequest(self unsafe.Pointer, callbackCallback, callba
 	return code
 }
 
+// StreamClearClipboardWriteRequest calls the generated purego ABI wrapper for zg_stream_clear_clipboard_write_request.
+func StreamClearClipboardWriteRequest(self unsafe.Pointer) int32 {
+	code := bindings().fnStreamClearClipboardWriteRequest(self)
+	return code
+}
+
 // StreamOnClipboardReadRequest calls the generated purego ABI wrapper for zg_stream_on_clipboard_read_request_purego_v2.
 func StreamOnClipboardReadRequest(self unsafe.Pointer, callbackCallback, callbackToken uintptr) int32 {
 	code := bindings().fnStreamOnClipboardReadRequest(self, callbackCallback, callbackToken)
+	return code
+}
+
+// StreamClearClipboardReadRequest calls the generated purego ABI wrapper for zg_stream_clear_clipboard_read_request.
+func StreamClearClipboardReadRequest(self unsafe.Pointer) int32 {
+	code := bindings().fnStreamClearClipboardReadRequest(self)
 	return code
 }
 
@@ -9280,6 +9500,13 @@ func StreamOnClipboardReadRequest(self unsafe.Pointer, callbackCallback, callbac
 func StreamWriteContinuation(self unsafe.Pointer, writerCallback, writerHandle uintptr) int32 {
 	code := bindings().fnStreamWriteContinuation(self, writerCallback, writerHandle)
 	return code
+}
+
+// StreamHasEvents calls the generated purego ABI wrapper for zg_stream_has_events.
+func StreamHasEvents(self unsafe.Pointer) (uint8, int32) {
+	var outResult uint8
+	code := bindings().fnStreamHasEvents(self, &outResult)
+	return outResult, code
 }
 
 // StreamHasReplies calls the generated purego ABI wrapper for zg_stream_has_replies.
@@ -9657,6 +9884,12 @@ func RenderStateDirty(self unsafe.Pointer) (uint8, int32) {
 	var outResult uint8
 	code := bindings().fnRenderStateDirty(self, &outResult)
 	return outResult, code
+}
+
+// RenderStateInvalidate calls the generated purego ABI wrapper for zg_render_state_invalidate.
+func RenderStateInvalidate(self unsafe.Pointer) int32 {
+	code := bindings().fnRenderStateInvalidate(self)
+	return code
 }
 
 // RenderStateDirtyRows calls the generated purego ABI wrapper for zg_render_state_dirty_rows.

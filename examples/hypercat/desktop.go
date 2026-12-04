@@ -68,18 +68,16 @@ func (c *clipboard) paste() []byte {
 
 // OSC 52 requests are answered inside the callback, while Feed runs.
 func (tab *terminal) writeClipboard(req *gostty.ClipboardRequest) {
-	if n, err := req.ContentCount(); err == nil && n > 0 {
-		if data, err := req.ContentData(0); err == nil {
-			tab.clipboard.hold(data)
-		}
+	if req.ContentCount() > 0 {
+		tab.clipboard.hold(req.ContentData(0))
 	}
-	_ = req.Allow(false)
+	req.Allow(false)
 }
 
 // readClipboard shares the clipboard with the program at once. A production
 // emulator should ask the user before answering an OSC 52 read.
 func (tab *terminal) readClipboard(req *gostty.ClipboardRequest) {
-	_ = req.ReplyText(string(tab.clipboard.paste()), false)
+	req.ReplyText(string(tab.clipboard.paste()), false)
 }
 
 // Hyperlinks --------------------------------------------------------------------

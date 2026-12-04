@@ -230,3 +230,85 @@ func TestFormatterAfterClose(t *testing.T) {
 		t.Error("Formatter.String() after Close returned no error")
 	}
 }
+
+func TestSessionConvenienceAndConfigOptions(t *testing.T) {
+	style := CursorStyleUnderline
+	var dragEvents []DragEvent
+	sess, err := New(20, 4,
+		WithTerminalConfig(TerminalConfig{
+			// Zero Cols/Rows keep the dimensions passed to New.
+			DefaultCursorStyle: &style,
+		}),
+		WithStreamOptions(WithDragHandler(func(n DragNotice, _ string) {
+			dragEvents = append(dragEvents, n.Event)
+		})),
+	)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer sess.Close()
+
+	if got := sess.Terminal().CursorStyle(); got != CursorStyleUnderline {
+		t.Errorf("CursorStyle() = %v, want underline", got)
+	}
+
+	if sess.HasEvents() || sess.HasReplies() {
+		t.Fatalf("fresh session reports pending events=%v replies=%v", sess.HasEvents(), sess.HasReplies())
+	}
+
+	// Bell (event), DA1 query (reply), and OSC 72 registration (drag callback).
+	if _, err := sess.WriteString("\x07\x1b[c\x1b]72;t=a;text/plain\x1b\\"); err != nil {
+		t.Fatalf("WriteString: %v", err)
+	}
+	if !sess.HasEvents() {
+		t.Fatal("HasEvents() = false after BEL, want true")
+	}
+	if !sess.HasReplies() {
+		t.Fatal("HasReplies() = false after DA1, want true")
+	}
+	if len(dragEvents) != 1 || dragEvents[0] != DragEventRegistration {
+		t.Errorf("dragEvents = %v, want [registration]", dragEvents)
+	}
+
+	var kinds []StreamEvent
+	for ev, err := range sess.EventValues() {
+		if err != nil {
+			t.Fatalf("EventValues: %v", err)
+		}
+		kinds = append(kinds, ev.Kind)
+	}
+	if len(kinds) != 1 || kinds[0] != StreamEventBell {
+		t.Errorf("EventValues kinds = %v, want [bell]", kinds)
+	}
+	if sess.HasEvents() {
+		t.Error("HasEvents() = true after draining")
+	}
+
+	var replies bytes.Buffer
+	if err := sess.WriteReplies(&replies); err != nil {
+		t.Fatalf("WriteReplies: %v", err)
+	}
+	if !strings.HasPrefix(replies.String(), "\x1b[?") {
+		t.Errorf("WriteReplies = %q, want DA1 reply", replies.String())
+	}
+	if sess.HasReplies() {
+		t.Error("HasReplies() = true after WriteReplies")
+	}
+
+	// FeedThroughHoldEnd stops right after the synchronized output hold ends.
+	chunk := []byte("\x1b[?2026hA\x1b[?2026lB")
+	consumed := sess.FeedThroughHoldEnd(chunk)
+	if consumed != uint(len(chunk)-1) {
+		t.Errorf("FeedThroughHoldEnd consumed %d, want %d", consumed, len(chunk)-1)
+	}
+
+	// WithDefaultCursorStyle convenience option works directly on NewTerminal.
+	term, err := NewTerminal(10, 2, WithDefaultCursorStyle(CursorStyleBar))
+	if err != nil {
+		t.Fatalf("NewTerminal(WithDefaultCursorStyle): %v", err)
+	}
+	defer term.Close()
+	if got := term.CursorStyle(); got != CursorStyleBar {
+		t.Errorf("NewTerminal CursorStyle() = %v, want bar", got)
+	}
+}

@@ -61,11 +61,18 @@ pub fn terminalConfig(comptime entry: anytype, comptime api: type, comptime term
                 .{ .function = stream.ref("colorSchemeChanged"), .name = "ColorSchemeChanged" },
                 .{ .function = stream.ref("onClipboardReadRequest"), .name = "OnClipboardReadRequest" },
                 .{ .function = stream.ref("onClipboardWriteRequest"), .name = "OnClipboardWriteRequest" },
+                .{ .function = api.ref("onDrag"), .name = "OnDrag" },
+                .{ .function = stream.ref("hasEvents"), .name = "HasEvents" },
+                .{ .function = stream.ref("hasReplies"), .name = "HasReplies" },
+                .{ .function = stream.ref("writeReplies"), .name = "WriteReplies" },
+                .{ .function = stream.ref("feedThroughHoldEnd"), .name = "FeedThroughHoldEnd" },
+                .{ .function = stream.ref("resizeCells"), .name = "ResizeCells" },
             } },
         },
         .option_fields = &.{
             .{ .constructor = terminal.ref("init"), .field = "max_scrollback_bytes" },
             .{ .constructor = terminal.ref("init"), .field = "max_scrollback_lines" },
+            .{ .constructor = terminal.ref("init"), .field = "default_cursor_style" },
             .{ .constructor = terminal.ref("init"), .field = "default_cursor_blink" },
         },
         .sessions = &.{.{

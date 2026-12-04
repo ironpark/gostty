@@ -27,16 +27,19 @@ pub fn paletteColor(self: *Terminal, idx: u8) RGB {
 /// Override one palette entry, as OSC 4 does.
 pub fn setPaletteColor(self: *Terminal, idx: u8, rgb: RGB) void {
     self.colors.palette.set(idx, unpackColor(rgb));
+    self.flags.dirty.palette = true;
 }
 
 /// Drop the override on one palette entry, restoring its default.
 pub fn resetPaletteColor(self: *Terminal, idx: u8) void {
     self.colors.palette.reset(idx);
+    self.flags.dirty.palette = true;
 }
 
 /// Drop every palette override.
 pub fn resetPalette(self: *Terminal) void {
     self.colors.palette.resetAll();
+    self.flags.dirty.palette = true;
 }
 
 /// Change what one palette entry resets *to*, which is the embedder's
@@ -50,11 +53,13 @@ pub fn setDefaultPaletteColor(self: *Terminal, gpa: Allocator, idx: u8, rgb: RGB
     var def = self.colors.palette.original.*;
     def[idx] = unpackColor(rgb);
     try self.colors.palette.changeDefault(gpa, def);
+    self.flags.dirty.palette = true;
 }
 
 /// Restore the built-in xterm palette as the default, preserving overrides.
 pub fn resetDefaultPalette(self: *Terminal, gpa: Allocator) void {
     self.colors.palette.resetDefault(gpa);
+    self.flags.dirty.palette = true;
 }
 
 /// Set a mode and make that value the one `resetModes` and `fullReset` return

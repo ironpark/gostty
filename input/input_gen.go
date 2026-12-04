@@ -123,6 +123,24 @@ func EncodeKey(writer io.Writer, terminal *zigo_default.Terminal, event KeyEvent
 	return nil
 }
 
+// EncodeKeyInto: Encode a key event directly into `dst` and return how many bytes were
+// written, avoiding an `io.Writer` callback round-trip on hot input paths.
+// A 64-byte buffer plus `len(utf8)` covers Kitty keyboard sequences.
+// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+// written).
+func EncodeKeyInto(dst []byte, terminal *zigo_default.Terminal, event KeyEvent, utf8 string) (uint, error) {
+	terminalPtr, err := zigoCheckedPointer("EncodeKeyInto parameter terminal", terminal)
+	if err != nil {
+		return 0, err
+	}
+	defer lifecycle.Release(terminal)
+	result, code := raw.EncodeKeyInto(dst, terminalPtr, zigoKeyEventToRaw(event), utf8)
+	if code != 0 {
+		return 0, zigoPoisonAfterPanic(zigoErrorForCode("EncodeKeyInto", code), terminal)
+	}
+	return result, nil
+}
+
 // EncodeMouse: Encode a mouse event for `terminal`, whose reporting mode and format decide
 // whether anything is written at all.
 //
@@ -149,6 +167,36 @@ func EncodeMouse(writer io.Writer, terminal *zigo_default.Terminal, event MouseE
 		return zigoPoisonAfterPanic(zigoErrorForCode("EncodeMouse", code), terminal)
 	}
 	return nil
+}
+
+// EncodeMouseInto: Encode a mouse event directly into `dst` and return how many bytes were
+// written, avoiding an `io.Writer` callback round-trip during high-rate mouse
+// tracking. A 32-byte buffer covers every mouse encoding format.
+// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+// written).
+func EncodeMouseInto(dst []byte, terminal *zigo_default.Terminal, event MouseEvent, size RenderSize, anyButtonPressed bool) (uint, error) {
+	terminalPtr, err := zigoCheckedPointer("EncodeMouseInto parameter terminal", terminal)
+	if err != nil {
+		return 0, err
+	}
+	defer lifecycle.Release(terminal)
+	result, code := raw.EncodeMouseInto(dst, terminalPtr, zigoMouseEventToRaw(event), zigoRenderSizeToRaw(size), zigoBoolToUint8(anyButtonPressed))
+	if code != 0 {
+		return 0, zigoPoisonAfterPanic(zigoErrorForCode("EncodeMouseInto", code), terminal)
+	}
+	return result, nil
+}
+
+// EncodeFocusInto: Encode a focus event directly into `dst` and return how many bytes were
+// written. A 3-byte buffer is always sufficient (`\x1b[I` or `\x1b[O`).
+// Returns `error.NoSpaceLeft` if `dst` is too small (leaving `dst` partially
+// written).
+func EncodeFocusInto(dst []byte, event FocusEvent) (uint, error) {
+	result, code := raw.EncodeFocusInto(dst, uint8(event))
+	if code != 0 {
+		return 0, zigoErrorForCode("EncodeFocusInto", code)
+	}
+	return result, nil
 }
 
 // KeyFromASCII: Converts an ASCII character to a key, if possible. This returns

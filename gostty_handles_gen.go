@@ -4,6 +4,7 @@ package gostty
 
 import (
 	"io"
+	"iter"
 	"os"
 	"runtime"
 	"strings"
@@ -194,6 +195,7 @@ type TerminalConfig struct {
 	BackgroundColor    *RGB
 	ForegroundColor    *RGB
 	CursorColor        *RGB
+	DefaultCursorStyle *CursorStyle
 	CursorBlink        *bool
 	ModeDefaults       []ModeDefault
 }
@@ -226,12 +228,15 @@ func NewTerminalWithConfig(cfg TerminalConfig, extra ...TerminalOption) (_ *Term
 	// A nil field means "leave ghostty's default", which is what omitting the
 	// option does, so the nil checks decide whether to append rather than what
 	// to pass.
-	opts := make([]TerminalOption, 0, 3+len(extra))
+	opts := make([]TerminalOption, 0, 4+len(extra))
 	if cfg.ScrollbackMaxBytes != nil {
 		opts = append(opts, WithTerminalMaxScrollbackBytes(cfg.ScrollbackMaxBytes))
 	}
 	if cfg.ScrollbackMaxLines != nil {
 		opts = append(opts, WithTerminalMaxScrollbackLines(cfg.ScrollbackMaxLines))
+	}
+	if cfg.DefaultCursorStyle != nil {
+		opts = append(opts, WithTerminalDefaultCursorStyle(*cfg.DefaultCursorStyle))
 	}
 	if cfg.CursorBlink != nil {
 		opts = append(opts, WithTerminalDefaultCursorBlink(cfg.CursorBlink))
@@ -274,6 +279,7 @@ type StreamConfig struct {
 	ColorScheme          *ColorScheme
 	ClipboardRead        ClipboardHandler
 	ClipboardWrite       ClipboardHandler
+	Drag                 DragHandler
 }
 
 // VersionReport is the application identity returned by XTVERSION.
@@ -312,6 +318,9 @@ func (t *Terminal) NewStreamWithConfig(cfg StreamConfig) (_ *Stream, err error) 
 	if cfg.ClipboardWrite != nil {
 		s.OnClipboardWriteRequest(cfg.ClipboardWrite)
 	}
+	if cfg.Drag != nil {
+		s.OnDrag(cfg.Drag)
+	}
 	return s, nil
 }
 
@@ -331,6 +340,11 @@ func WithScrollbackMaxBytes(bytes uint) TerminalOption {
 // scrollback. Pruned at native page boundaries, not an exact row cap.
 func WithScrollbackMaxLines(lines uint) TerminalOption {
 	return WithTerminalMaxScrollbackLines(&lines)
+}
+
+// WithDefaultCursorStyle sets the cursor style restored by DECSCUSR default and RIS.
+func WithDefaultCursorStyle(style CursorStyle) TerminalOption {
+	return WithTerminalDefaultCursorStyle(style)
 }
 
 // WithDefaultCursorBlink sets the cursor blink state restored by DECSCUSR
@@ -384,6 +398,11 @@ func WithClipboardReadHandler(handler ClipboardHandler) StreamOption {
 // WithClipboardWriteHandler registers a handler for clipboard write requests.
 func WithClipboardWriteHandler(handler ClipboardHandler) StreamOption {
 	return func(c *StreamConfig) { c.ClipboardWrite = handler }
+}
+
+// WithDragHandler registers a handler for Kitty drag and drop events (OSC 72).
+func WithDragHandler(handler DragHandler) StreamOption {
+	return func(c *StreamConfig) { c.Drag = handler }
 }
 
 // NewStreamWithOptions creates a child stream and applies functional options
@@ -450,7 +469,9 @@ type SessionConfig struct {
 // SessionOption configures a SessionConfig.
 type SessionOption func(*SessionConfig)
 
-// WithTerminalConfig sets the underlying TerminalConfig.
+// WithTerminalConfig replaces the underlying TerminalConfig. When used with
+// New(cols, rows, ...), zero Cols or Rows in cfg keep the dimensions passed to
+// New so callers do not have to repeat them.
 func WithTerminalConfig(cfg TerminalConfig) SessionOption {
 	return func(c *SessionConfig) { c.Terminal = cfg }
 }
@@ -508,6 +529,12 @@ func New(cols, rows uint16, opts ...SessionOption) (*Session, error) {
 	cfg := SessionConfig{Terminal: TerminalConfig{Cols: cols, Rows: rows}}
 	for _, opt := range opts {
 		opt(&cfg)
+	}
+	if cfg.Terminal.Cols == 0 {
+		cfg.Terminal.Cols = cols
+	}
+	if cfg.Terminal.Rows == 0 {
+		cfg.Terminal.Rows = rows
 	}
 	term, err := NewTerminalWithConfig(cfg.Terminal, cfg.TerminalOptions...)
 	if err != nil {
@@ -574,12 +601,68 @@ func (s *Session) WriteString(str string) (int, error) {
 // program that asked for in-band size reports (mode 2048) gets one and a render
 // hold ends. The report is queued with the stream's other replies; send it with
 // WriteReplies.
-func (s *Session) ResizeCells(width, height uint16, cellWidth, cellHeight uint32) error {
+func (s *Session) ResizeCells(cols, rows uint16, cellWidth, cellHeight uint32) error {
 	stream := s.Stream()
 	if stream == nil {
 		return &HandleError{Operation: "Session.ResizeCells"}
 	}
-	return stream.ResizeCells(width, height, cellWidth, cellHeight)
+	return stream.ResizeCells(cols, rows, cellWidth, cellHeight)
+}
+
+// FeedThroughHoldEnd feeds bytes into the session's primary stream through the
+// first render hold that ends in them, returning how many bytes were consumed.
+// Panics with *HandleError after Close or when the session owns no stream,
+// matching Stream.FeedThroughHoldEnd.
+func (s *Session) FeedThroughHoldEnd(data []byte) uint {
+	stream := s.Stream()
+	if stream == nil {
+		panic(&HandleError{Operation: "Session.FeedThroughHoldEnd"})
+	}
+	return stream.FeedThroughHoldEnd(data)
+}
+
+// HasEvents reports whether the session's primary stream has queued events
+// waiting to be drained. Panics with *HandleError after Close or when the
+// session owns no stream, matching Stream.HasEvents.
+func (s *Session) HasEvents() bool {
+	stream := s.Stream()
+	if stream == nil {
+		panic(&HandleError{Operation: "Session.HasEvents"})
+	}
+	return stream.HasEvents()
+}
+
+// EventValues iterates queued events from the session's primary stream.
+func (s *Session) EventValues() iter.Seq2[Event, error] {
+	stream := s.Stream()
+	if stream == nil {
+		return func(yield func(Event, error) bool) {
+			var zero Event
+			yield(zero, &HandleError{Operation: "Session.EventValues"})
+		}
+	}
+	return stream.EventValues()
+}
+
+// HasReplies reports whether the session's primary stream has queued terminal
+// replies waiting for WriteReplies. Panics with *HandleError after Close or
+// when the session owns no stream, matching Stream.HasReplies.
+func (s *Session) HasReplies() bool {
+	stream := s.Stream()
+	if stream == nil {
+		panic(&HandleError{Operation: "Session.HasReplies"})
+	}
+	return stream.HasReplies()
+}
+
+// WriteReplies drains queued terminal replies from the session's primary stream
+// into writer.
+func (s *Session) WriteReplies(writer io.Writer) error {
+	stream := s.Stream()
+	if stream == nil {
+		return &HandleError{Operation: "Session.WriteReplies"}
+	}
+	return stream.WriteReplies(writer)
 }
 
 // FormatString formats the active screen area and returns the result as a string.
@@ -1655,19 +1738,20 @@ type ClipboardContent struct {
 // Reply answers a pending read atomically with the supplied representations.
 // It replaces any staged contents. Inputs are copied before the native reply;
 // they may be reused after this call. Call only inside the clipboard callback.
-// On staging failure nothing is sent, and staged data is discarded. Returning
+// The returned error reports staging allocation failures from AddContent; a nil
+// or closed request handle panics like the other ClipboardRequest methods. On
+// staging failure nothing is sent, and staged data is discarded. Returning
 // from the callback without a successful reply or explicit denial denies it.
 func (r *ClipboardRequest) Reply(contents []ClipboardContent, remember bool) error {
-	if err := r.ClearReplyContents(); err != nil {
-		return err
-	}
+	r.ClearReplyContents()
 	for _, content := range contents {
 		if err := r.AddContent(content.MIME, content.Data); err != nil {
-			_ = r.ClearReplyContents()
+			r.ClearReplyContents()
 			return err
 		}
 	}
-	return r.ReplyContents(remember)
+	r.ReplyContents(remember)
+	return nil
 }
 
 // OSCParser is a caller-owned native handle. Call Close when it is no longer needed.

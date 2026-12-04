@@ -15,7 +15,7 @@ pub const Stream = api.handle("Stream", .{ .fields = &.{
     \\terminal.
 }).context();
 
-const ClipboardRequestDecl = api.handle("ClipboardRequest", .{});
+const ClipboardRequestDecl = api.handle("ClipboardRequest", .{}).use(zigo.features.panics, .{});
 const ClipboardRequest = p.convenience.clipboardReply(
     ClipboardRequestDecl,
     api,
@@ -82,6 +82,7 @@ const stream_group = Stream.members(p.functions(api, .{
     // the one being reported rather than whatever a later event in the same
     // feed replaced it with.
     "onDrag",
+    "clearDrag",
     "dragActive",
     "dragRegisteredMimes",
     "dragClientAccepted",
@@ -96,9 +97,12 @@ const stream_group = Stream.members(p.functions(api, .{
     // that called it, and the callback answers it through the request it is
     // handed. Both handlers are held by this stream and released when it
     // closes.
-    Stream.func("onClipboardWriteRequest", .{}).with(.{ .doc = "Registers a synchronous clipboard-write handler. A nil callback returns ErrNilCallback without replacing the existing handler." }),
-    Stream.func("onClipboardReadRequest", .{}).with(.{ .doc = "Registers a synchronous clipboard-read handler. A nil callback returns ErrNilCallback without replacing the existing handler." }),
+    Stream.func("onClipboardWriteRequest", .{}).with(.{ .doc = "Registers a synchronous clipboard-write handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardWriteRequest to remove it." }),
+    Stream.func("clearClipboardWriteRequest", .{}),
+    Stream.func("onClipboardReadRequest", .{}).with(.{ .doc = "Registers a synchronous clipboard-read handler. Passing a nil callback panics with a *CallbackError wrapping ErrNilCallback without replacing the existing handler. Call ClearClipboardReadRequest to remove it." }),
+    Stream.func("clearClipboardReadRequest", .{}),
     Stream.func("writeContinuation", .{}),
+    Stream.func("hasEvents", .{}),
     Stream.func("hasReplies", .{}),
     Stream.func("writeSnapshot", .{}),
     Stream.func("writeReplies", .{}),

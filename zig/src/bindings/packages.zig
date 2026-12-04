@@ -82,7 +82,10 @@ const input_package = zigo.package(.{
         api.value("RenderSize", .{}),
 
         api.func("encodeKey", .{}),
+        api.func("encodeKeyInto", .{ .params = &.{p.out(0)} }),
         api.func("encodeMouse", .{}),
+        api.func("encodeMouseInto", .{ .params = &.{p.out(0)} }),
+        api.func("encodeFocusInto", .{ .params = &.{p.out(0)} }),
         // ghostty's own constructors, bound where they are declared rather
         // than through a wrapper that would only forward: the documentation
         // and the behaviour are then theirs, and there is no second body to
