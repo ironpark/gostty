@@ -4,11 +4,11 @@ go 1.25.0
 
 require (
 	github.com/aymanbagabas/go-pty v0.2.3
-	github.com/ebitengine/purego v0.11.0
+	github.com/ebitengine/purego v0.11.2
 	github.com/go-text/typesetting v0.3.5
 	github.com/hajimehoshi/bitmapfont/v4 v4.2.0
 	github.com/hajimehoshi/ebiten/v2 v2.9.11
-	github.com/ironpark/gostty v0.0.0-20261013100134-c1725e390b0c
+	github.com/ironpark/gostty v0.0.0-20261204044654-0fed0c049160
 	golang.design/x/clipboard v0.9.0
 	golang.org/x/image v0.45.0
 	golang.org/x/sys v0.47.0
