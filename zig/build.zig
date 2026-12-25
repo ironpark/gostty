@@ -28,9 +28,16 @@ const Platform = struct {
 // Those settings survive the clone and break every non-Darwin platform's
 // compile. Configured for Linux, the graph carries nothing platform-specific
 // and the macOS and Windows clones build with Zig's bundled headers.
+//
+// The Linux triples name the glibc to link against. Without one Zig links
+// against a newer glibc than a long-supported distribution has, and takes
+// the newest version of each symbol that glibc offers: `log` and `exp` at
+// GLIBC_2.29, which glibc 2.28 (RHEL 8) cannot load. 2.17 is the first glibc
+// with aarch64, and what RHEL 7 has. TestLinuxLibrariesLoadOnOldGlibc holds
+// the committed libraries to it.
 const platforms = [_]Platform{
-    .{ .triple = "aarch64-linux-gnu", .goos = "linux", .goarch = "arm64" },
-    .{ .triple = "x86_64-linux-gnu", .goos = "linux", .goarch = "amd64" },
+    .{ .triple = "aarch64-linux-gnu.2.17", .goos = "linux", .goarch = "arm64" },
+    .{ .triple = "x86_64-linux-gnu.2.17", .goos = "linux", .goarch = "amd64" },
     .{ .triple = "aarch64-macos", .goos = "darwin", .goarch = "arm64" },
     .{ .triple = "x86_64-macos", .goos = "darwin", .goarch = "amd64" },
     .{ .triple = "aarch64-windows-gnu", .goos = "windows", .goarch = "arm64" },
