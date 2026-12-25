@@ -168,10 +168,11 @@ pub fn screenSelectWord(self: *Screen, x: u16, y: u16, boundaries: []const u21) 
     return true;
 }
 
-/// Select the line under a viewport position -- what a triple click does.
+/// Select the line under a viewport position.
 ///
 /// Soft-wrapped lines are followed as one line, leading and trailing whitespace
-/// is trimmed, and a semantic prompt boundary ends the selection.
+/// is trimmed, and a semantic prompt boundary ends the selection. A `Gesture`
+/// that selects a line, as a triple click does, keeps the whitespace instead.
 pub fn screenSelectLine(self: *Screen, x: u16, y: u16) !bool {
     const pin = self.pages.pin(.{ .viewport = .{ .x = x, .y = y } }) orelse return false;
     const selection = self.selectLine(.{ .pin = pin }) orelse return false;

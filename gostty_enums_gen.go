@@ -704,6 +704,8 @@ const (
 	ModeInBandSizeReports Mode = 2048
 	// ModeKittyPasteEvents corresponds to the Zig tag kitty_paste_events.
 	ModeKittyPasteEvents Mode = 5522
+	// ModeWin32Input corresponds to the Zig tag win32_input.
+	ModeWin32Input Mode = 9001
 )
 
 // String returns the Zig tag name.
@@ -795,6 +797,8 @@ func (value Mode) String() string {
 		return "in_band_size_reports"
 	case ModeKittyPasteEvents:
 		return "kitty_paste_events"
+	case ModeWin32Input:
+		return "win32_input"
 	}
 	return "Mode(" + strconv.Itoa(int(value)) + ")"
 }
@@ -888,6 +892,8 @@ func ParseMode(text string) (Mode, error) {
 		return ModeInBandSizeReports, nil
 	case "kitty_paste_events":
 		return ModeKittyPasteEvents, nil
+	case "win32_input":
+		return ModeWin32Input, nil
 	}
 	return 0, &EnumParseError{Type: "Mode", Text: text}
 }
@@ -953,6 +959,7 @@ func ModeValues() []Mode {
 		ModeReportVisibility,
 		ModeInBandSizeReports,
 		ModeKittyPasteEvents,
+		ModeWin32Input,
 	}
 }
 
@@ -1044,6 +1051,8 @@ func (value Mode) IsKnown() bool {
 	case ModeInBandSizeReports:
 		return true
 	case ModeKittyPasteEvents:
+		return true
+	case ModeWin32Input:
 		return true
 	}
 	return false

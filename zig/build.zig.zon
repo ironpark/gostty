@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ghostty = .{
-            .url = "git+https://github.com/ghostty-org/ghostty?ref=vt-1.0.2#573c4a21e02311ae87844af26b6a7a179f82858e",
-            .hash = "ghostty-1.4.1-dev-5UdBCxbdqAWvTbEDu8LHIX61u3JHpYit3s8zjCphO4mh",
+            .url = "git+https://github.com/ghostty-org/ghostty?ref=vt-1.1.0#58deb5fb92503433c9da25047f9e7932b0ef1a2c",
+            .hash = "ghostty-1.4.1-dev-5UdBC9VIsAXr_WTePhvqdPvkznxtDut6pE0flQdofJ-u",
         },
         .zigo = .{
             .url = "https://github.com/ironpark/zigo/archive/refs/tags/0.32.2.tar.gz",

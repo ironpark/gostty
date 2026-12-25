@@ -336,6 +336,7 @@ typedef uint16_t zg_mode;
 #define ZG_MODE_REPORT_VISIBILITY 2033
 #define ZG_MODE_IN_BAND_SIZE_REPORTS 2048
 #define ZG_MODE_KITTY_PASTE_EVENTS 5522
+#define ZG_MODE_WIN32_INPUT 9001
 
 typedef uint8_t zg_formatter_format;
 #define ZG_FORMATTER_FORMAT_PLAIN 0

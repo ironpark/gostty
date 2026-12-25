@@ -2522,6 +2522,14 @@ func (t *Terminal) zigoCheckedEraseDisplay(mode EraseDisplay, protected bool) er
 // received OSC 133 prompt or input marks has no prompt rows, so the
 // erase is a plain clear. See #905.
 //
+// The erase is also a plain clear while a command is running, that is,
+// after OSC 133;C marks the start of its output. Then the erase comes
+// from the command, not from Ctrl+L at a prompt. For example, macOS
+// `clear` sends `CSI 3 J CSI H CSI 2 J`: it erases the scrollback and
+// then the screen. The prompt it was typed at is the last non-blank
+// row, so without this check the screen would be scrolled into the
+// scrollback that was just erased.
+//
 // For example, with a shell that marks its prompts:
 //
 // ```
@@ -3907,10 +3915,11 @@ func (s *Screen) SelectWord(x uint16, y uint16, boundaries []rune) (bool, error)
 	return result != 0, nil
 }
 
-// SelectLine: Select the line under a viewport position -- what a triple click does.
+// SelectLine: Select the line under a viewport position.
 //
 // Soft-wrapped lines are followed as one line, leading and trailing whitespace
-// is trimmed, and a semantic prompt boundary ends the selection.
+// is trimmed, and a semantic prompt boundary ends the selection. A `Gesture`
+// that selects a line, as a triple click does, keeps the whitespace instead.
 func (s *Screen) SelectLine(x uint16, y uint16) (bool, error) {
 	ptr, err := zigoCheckedPointer("Screen.SelectLine receiver", s)
 	if err != nil {
@@ -6853,5 +6862,5 @@ type BuildInfo struct {
 
 // GetBuildInfo identifies the bundled native build. Values are fixed at generation time.
 func GetBuildInfo() BuildInfo {
-	return BuildInfo{GhosttyRevision: "573c4a21e02311ae87844af26b6a7a179f82858e", ZigoVersion: "0.32.2", Optimize: "ReleaseSafe", SIMD: true, KittyGraphics: true, TmuxControlMode: false}
+	return BuildInfo{GhosttyRevision: "58deb5fb92503433c9da25047f9e7932b0ef1a2c", ZigoVersion: "0.32.2", Optimize: "ReleaseSafe", SIMD: true, KittyGraphics: true, TmuxControlMode: false}
 }
