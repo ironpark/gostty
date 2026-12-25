@@ -20,3 +20,6 @@ zig-pkg/
 
 # Stray `go build ./examples/hypercat` output at the repository root.
 /hypercat
+
+# Nix: direnv's cache of the flake's shell.
+/.direnv/
